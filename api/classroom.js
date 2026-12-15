@@ -1,4 +1,6 @@
 const { Pool } = require('pg');
+const crypto = require('node:crypto');
+const chatLimits = globalThis.__fcChatLimits || (globalThis.__fcChatLimits = new Map());
 const pool = globalThis.__funkitonPool || (globalThis.__funkitonPool = new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:3,idleTimeoutMillis:10000,connectionTimeoutMillis:8000}));
 function json(res,status,body){res.status(status);res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');return res.send(JSON.stringify(body));}
 function safeEqual(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&require('node:crypto').timingSafeEqual(x,y);}
@@ -8,7 +10,30 @@ async function current(req){const raw=cookie(req,'fc_session'),i=raw.lastIndexOf
 module.exports=async function(req,res){
  if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET)return json(res,503,{error:'Сервер не настроен.'});
  try{
+  await pool.query(`CREATE TABLE IF NOT EXISTS fc_chat_messages (
+   id BIGSERIAL PRIMARY KEY, class_code VARCHAR(8) NOT NULL, display_name VARCHAR(80) NOT NULL,
+   message VARCHAR(300) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
   const u=await current(req), action=String(req.query.action||req.body?.action||'list');
+  if(action==='chat-list'){
+   const cls=String(req.query.class||'').toUpperCase();
+   if(!/^(7|8|9|10|11)[А-ЯA-Z]$/.test(cls))return json(res,400,{error:'Неверный класс.'});
+   const r=await pool.query('SELECT id,display_name,message,created_at FROM fc_chat_messages WHERE class_code=$1 ORDER BY id DESC LIMIT 100',[cls]);
+   return json(res,200,{messages:r.rows.reverse()});
+  }
+  if(action==='chat-send'){
+   if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});
+   const cls=String(req.body?.class||'').toUpperCase(),name=String(req.body?.name||'Ученик').trim().slice(0,80),message=String(req.body?.message||'').trim();
+   if(!/^(7|8|9|10|11)[А-ЯA-Z]$/.test(cls)||!message||message.length>300)return json(res,400,{error:'Проверь сообщение.'});
+   const ip=String(req.headers['x-forwarded-for']||'unknown').split(',')[0].trim();
+   const key=crypto.createHash('sha256').update(ip+':'+cls).digest('hex');
+   const now=Date.now(),entry=chatLimits.get(key);
+   if(entry&&entry.until>now&&entry.count>=8)return json(res,429,{error:'Слишком часто. Подожди немного.'});
+   if(!entry||entry.until<=now)chatLimits.set(key,{count:1,until:now+60000});else entry.count++;
+   if(chatLimits.size>3000)chatLimits.clear();
+   const r=await pool.query('INSERT INTO fc_chat_messages(class_code,display_name,message) VALUES($1,$2,$3) RETURNING id,display_name,message,created_at',[cls,name||'Ученик',message]);
+   return json(res,201,{message:r.rows[0]});
+  }
   if(action==='list'){
    const cls=String(req.query.class||req.body?.class||'').toUpperCase();
    if(!/^(7|8|9|10|11)[А-ЯA-Z]$/.test(cls))return json(res,400,{error:'Неверный класс.'});
