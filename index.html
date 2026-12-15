@@ -170,49 +170,44 @@ function vGr2(u,m){var K="fc_g3_"+u.login,D=ld(K,{}),w=wts(u),subs=subjList(u).f
  m.querySelectorAll("[data-g]").forEach(function(e){e.onclick=function(){var s=subs[+e.dataset.g];gOpen=gOpen===s?null:s;vGr2(u,m)}});
  m.querySelectorAll("[data-v],[data-x]").forEach(function(inp){inp.oninput=function(){var f=inp.dataset.v||inp.dataset.x,v=m.querySelector('[data-v="'+f+'"]').value,x=m.querySelector('[data-x="'+f+'"]').value;D[gOpen]=D[gOpen]||{};D[gOpen][f]=[v===""?null:+v,+x>0?+x:DM[f]];sv(K,D);upd()}})}
 
-function vArcade(u,m,kind){
- var c,ctx,raf,alive=true,keys={},score=0,player,foes=[],shots=[],timer=0,cam=0,coins=[],platforms=[],world=1800,last=0;
- function stop(){alive=false;cancelAnimationFrame(raf);document.removeEventListener("keydown",kd);document.removeEventListener("keyup",ku);vGames(u,m)}
- function kd(e){keys[e.key]=true;if(["ArrowLeft","ArrowRight","ArrowUp"," "].indexOf(e.key)>=0)e.preventDefault();if(kind==="platform"&&(e.key===" "||e.key==="ArrowUp")&&player.on){player.vy=-10;player.on=false}}
- function ku(e){keys[e.key]=false}
- m.innerHTML='<button class="btn" id="bk">← Игры</button><div class="box pad"><h2>'+(kind==="space"?"Космический бой":"Платформер: побег")+'</h2><div class="mu">'+(kind==="space"?"Веди корабль пальцем, стрельба автоматическая.":"Удерживай ← и →, нажимай ПРЫЖОК. Собирай монеты.")+'</div><div style="display:flex;justify-content:space-between;margin:8px 0"><b id="score">Очки: 0</b><b id="status">Игра началась</b></div><canvas id="arcade" style="width:100%;display:block;border-radius:9px;touch-action:none"></canvas><div class="row" style="margin-top:8px"><button class="btn" id="left">←</button><button class="btn" id="jump">ПРЫЖОК</button><button class="btn" id="right">→</button></div><button class="btn p" id="again">Заново</button></div>';
- $("#bk").onclick=stop;c=$("#arcade");ctx=c.getContext("2d");c.width=360;c.height=460;document.addEventListener("keydown",kd);document.addEventListener("keyup",ku);
- function hold(id,k){var b=$("#"+id);b.onpointerdown=function(e){e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId);if(kind==="platform"&&k==="jump"&&player.on){player.vy=-10;player.on=false}};b.onpointerup=b.onpointercancel=function(){keys[k]=false}}
- hold("left","ArrowLeft");hold("right","ArrowRight");hold("jump","jump");
- function reset(){score=0;timer=0;last=0;foes=[];shots=[];cam=0;player={x:35,y:kind==="space"?390:350,vx:0,vy:0,on:false};coins=[220,410,620,830,1040,1260,1480,1700].map(function(x,i){return{x:x,y:i%2?300:350,got:false}});platforms=[{x:160,y:370,w:100},{x:360,y:330,w:110},{x:560,y:375,w:110},{x:770,y:325,w:110},{x:980,y:370,w:120},{x:1200,y:320,w:120},{x:1420,y:370,w:120},{x:1630,y:330,w:130}];alive=true;raf=requestAnimationFrame(frame)}
- $("#again").onclick=reset;
- function frame(t){if(!alive)return;var dt=Math.min(2,(t-(last||t))/16.67);last=t;
- if(kind==="space"){
-  if(keys.ArrowLeft||keys.a)player.x-=5*dt;if(keys.ArrowRight||keys.d)player.x+=5*dt;if(keys.ArrowUp||keys.w)player.y-=4*dt;if(keys.ArrowDown||keys.s)player.y+=4*dt;player.x=Math.max(14,Math.min(346,player.x));player.y=Math.max(220,Math.min(440,player.y));
-  timer+=dt;if(timer>38){timer=0;foes.push({x:15+Math.random()*330,y:-15,r:10+Math.random()*9,v:1+Math.random()*1.4})}if(t%100<dt*17)shots.push({x:player.x,y:player.y-15});
-  shots.forEach(function(b){b.y-=8*dt});foes.forEach(function(f){f.y+=f.v*dt});
-  for(var i=foes.length-1;i>=0;i--){var f=foes[i];if(Math.hypot(f.x-player.x,f.y-player.y)<f.r+12){foes.splice(i,1);score=Math.max(0,score-5);$("#status").textContent="Попадание!";}else if(f.y>470)foes.splice(i,1)}
-  for(var i=shots.length-1;i>=0;i--){var hit=-1;for(var j=0;j<foes.length;j++)if(Math.hypot(shots[i].x-foes[j].x,shots[i].y-foes[j].y)<foes[j].r+4){hit=j;break}if(hit>=0){foes.splice(hit,1);shots.splice(i,1);score+=10}else if(shots[i].y<0)shots.splice(i,1)}
-  ctx.fillStyle="#08132b";ctx.fillRect(0,0,360,460);ctx.fillStyle="#fff";for(var n=0;n<60;n++)ctx.fillRect((n*71)%360,(n*113+t*.035)%460,2,2);
-  ctx.fillStyle="#54d6ff";ctx.beginPath();ctx.moveTo(player.x,player.y-17);ctx.lineTo(player.x-13,player.y+13);ctx.lineTo(player.x,player.y+7);ctx.lineTo(player.x+13,player.y+13);ctx.fill();
-  ctx.fillStyle="#ffe66d";shots.forEach(function(b){ctx.fillRect(b.x-2,b.y-7,4,12)});ctx.fillStyle="#e85d75";foes.forEach(function(f){ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill()});
- }else{
-  if(keys.ArrowLeft||keys.a)player.vx=-3.3;else if(keys.ArrowRight||keys.d)player.vx=3.3;else player.vx*=.75;if(keys.jump&&player.on){player.vy=-10;player.on=false}
-  player.x+=player.vx*dt;player.x=Math.max(0,Math.min(world-player.w,player.x));var old=player.y;player.vy+=.48*dt;player.y+=player.vy*dt;player.on=false;
-  if(player.y+34>=420){player.y=386;player.vy=0;player.on=true}
-  platforms.forEach(function(p){if(player.vy>=0&&old+34<=p.y+4&&player.y+34>=p.y&&player.x+24>p.x&&player.x<p.x+p.w){player.y=p.y-34;player.vy=0;player.on=true}});
-  if(player.y>490){reset();return}coins.forEach(function(q){if(!q.got&&Math.hypot(player.x+12-q.x,player.y+17-q.y)<24){q.got=true;score++}});
-  cam=Math.max(0,Math.min(world-360,player.x-120));ctx.fillStyle="#a9d8ed";ctx.fillRect(0,0,360,460);ctx.fillStyle="#559b59";ctx.fillRect(-cam,420,world,40);platforms.forEach(function(p){ctx.fillStyle="#659c55";ctx.fillRect(p.x-cam,p.y,p.w,12);ctx.fillStyle="#9b7048";ctx.fillRect(p.x-cam,p.y+12,p.w,8)});coins.forEach(function(q){if(!q.got){ctx.fillStyle="#ffd447";ctx.beginPath();ctx.arc(q.x-cam,q.y,8,0,7);ctx.fill()}});ctx.fillStyle="#315bd6";ctx.fillRect(player.x-cam,player.y,24,34);ctx.fillStyle="#d34e4e";ctx.fillRect(world-30-cam,365,8,55);ctx.fillStyle="#fff";ctx.font="12px sans-serif";ctx.fillText("ФИНИШ",world-70-cam,355);
-  if(player.x>world-55){alive=false;$("#status").textContent="Уровень пройден!";ctx.fillStyle="#17334b";ctx.font="bold 22px sans-serif";ctx.textAlign="center";ctx.fillText("ПОБЕДА!",180,220);return}
- }
- $("#score").textContent=(kind==="space"?"Очки: ":"Монеты: ")+score+(kind==="platform"?"/8":"");raf=requestAnimationFrame(frame)}
- if(kind==="space"){c.onpointerdown=function(e){var r=c.getBoundingClientRect();player.x=(e.clientX-r.left)/r.width*360;player.y=(e.clientY-r.top)/r.height*460};c.onpointermove=function(e){if(e.buttons){var r=c.getBoundingClientRect();player.x=(e.clientX-r.left)/r.width*360;player.y=(e.clientY-r.top)/r.height*460}}}
- reset()
-}
 function vGames(u,m){
  var games=[
- ['space','Космический бой','Аркада · управление пальцем'],['platform','Платформер','Прыжки и монеты'],['math','Быстрый счёт','Один игрок · рекорды'],['ttt','Крестики-нолики','Против бота или вдвоём'],['c4','Четыре в ряд','Два игрока на одном устройстве'],['sea','Морской бой','Полноценная битва на двоих'],['chess','Шахматы со Stockfish','Против шахматного движка'],['memory','Найди пары','Один игрок · память'],['2048','2048','Один игрок · логическая игра'],['snake','Змейка','Один игрок · рекорд'],['mines','Сапёр','Один игрок · три уровня'],['rps','Камень, ножницы, бумага','Против бота'],['react','Проверка реакции','Один игрок · рекорд']
+ ['math','Быстрый счёт','Считай быстрее','teal'],['ttt','Крестики-нолики','Тактика против бота или друга','indigo'],['c4','Четыре в ряд','Соедини четыре фишки','blue'],['sea','Морской бой','Найди корабли соперника','cyan'],['chess','Шахматы','Партия против движка','slate'],['memory','Найди пары','Запоминай и находи пары','pink'],['2048','2048','Объединяй плитки свайпами','orange'],['snake','Змейка','Собирай очки и не сталкивайся','green'],['mines','Сапёр','Открывай клетки с осторожностью','gray'],['rps','Камень, ножницы, бумага','Сыграй против компьютера','amber'],['react','Проверка реакции','Проверь скорость реакции','red']
  ];
- m.innerHTML='<button class="btn" id="bk" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Игры Funkiton</h2><div class="ls"><div style="flex:1"><b>Funkiton Beach</b><div class="t">Игра от Funkiton</div></div><a class="btn" style="text-decoration:none;color:var(--pr)" href="https://funkitonbeach.vercel.app" target="_blank" rel="noopener noreferrer">Играть</a></div><div class="cat">Для одного</div>'+games.filter(function(x){return ['space','platform','math','memory','2048','snake','mines','rps','react'].indexOf(x[0])>=0}).map(card).join("")+'<div class="cat">Для двоих на одном устройстве</div>'+games.filter(function(x){return ['ttt','c4','sea'].indexOf(x[0])>=0}).map(card).join("")+'<div class="cat">Шахматы</div>'+games.filter(function(x){return x[0]==='chess'}).map(card).join("")+'<div class="cat">Онлайн · скоро</div><div class="ls"><div style="flex:1"><b>Играть с друзьями онлайн</b><div class="t">Комнаты, приглашения и общий рейтинг — следующий этап</div></div><span class="bdg">Скоро</span></div></div><div class="box" id="rk"><h2>Рейтинг · Быстрый счёт</h2><div class="pad mu">Загрузка…</div></div>';
- function card(x){return '<div class="ls" data-game="'+x[0]+'" style="cursor:pointer"><div style="flex:1"><b>'+x[1]+'</b><div class="t">'+x[2]+'</div></div><span class="mu">›</span></div>'}
+ var art={
+ math:'<path d="M20 18h60v64H20z" fill="#172554"/><path d="M34 30h32M34 44h32M34 58h32M34 72h32" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/><circle cx="72" cy="27" r="12" fill="#fbbf24"/>',
+ ttt:'<rect x="16" y="16" width="68" height="68" rx="9" fill="#312e81"/><path d="M39 18v64M61 18v64M18 39h64M18 61h64" stroke="#a5b4fc" stroke-width="4"/><path d="M24 24l12 12m0-12L24 36M65 65l12 12m0-12L65 77" stroke="#fbbf24" stroke-width="5" stroke-linecap="round"/>',
+ c4:'<rect x="13" y="17" width="74" height="68" rx="9" fill="#1d4ed8"/>'+Array.from({length:4},(_,y)=>Array.from({length:5},(_,x)=>'<circle cx="'+(23+x*14)+'" cy="'+(27+y*15)+'" r="5" fill="'+((x+y)%3===0?'#facc15':'#dbeafe')+'"/>').join('')).join(''),
+ sea:'<path d="M12 25h76M12 43h76M12 61h76M12 79h76M22 15v74M40 15v74M58 15v74M76 15v74" stroke="#7dd3fc" stroke-width="2" opacity=".7"/><path d="M24 31h31v9H24zM58 67h22v9H58z" fill="#f8fafc"/>',
+ chess:'<path d="M50 15c-10 0-14 10-8 17l-8 12h32l-8-12c6-7 2-17-8-17zM30 49h40l7 28H23z" fill="#f8fafc"/><path d="M20 81h60" stroke="#fbbf24" stroke-width="5" stroke-linecap="round"/>',
+ memory:'<rect x="14" y="17" width="31" height="31" rx="5" fill="#f472b6"/><rect x="55" y="17" width="31" height="31" rx="5" fill="#818cf8"/><rect x="14" y="56" width="31" height="31" rx="5" fill="#818cf8"/><rect x="55" y="56" width="31" height="31" rx="5" fill="#f472b6"/><path d="M29 25l7 7-7 7-7-7zM70 25l7 7-7 7-7-7z" fill="#fff"/>',
+ '2048':'<rect x="14" y="14" width="72" height="72" rx="9" fill="#78350f"/>'+[[0,0,'#fef3c7','2'],[1,0,'#fcd34d','4'],[0,1,'#fb923c','8'],[1,1,'#f97316','16']].map(q=>'<rect x="'+(21+q[0]*35)+'" y="'+(21+q[1]*35)+'" width="31" height="31" rx="5" fill="'+q[2]+'"/><text x="'+(36+q[0]*35)+'" y="'+(41+q[1]*35)+'" text-anchor="middle" font-size="10" font-weight="bold" fill="#431407">'+q[3]+'</text>').join(''),
+ snake:'<path d="M18 27h25q12 0 12 12v20q0 12 12 12h15" fill="none" stroke="#86efac" stroke-width="10" stroke-linecap="round"/><circle cx="73" cy="71" r="5" fill="#fbbf24"/>',
+ mines:'<rect x="23" y="23" width="54" height="54" rx="8" fill="#64748b"/><path d="M50 15v17M50 68v17M15 50h17M68 50h17M26 26l12 12M62 62l12 12M74 26L62 38M38 62L26 74" stroke="#f8fafc" stroke-width="4"/><circle cx="50" cy="50" r="15" fill="#1e293b"/>',
+ rps:'<path d="M24 57l15-29q4-7 10-2l7 7 5-6q6-5 10 2l9 15q5 9-3 16L58 79H39z" fill="#fbbf24"/><path d="M24 57l15-29q4-7 10-2" stroke="#fff" stroke-width="4" fill="none"/>',
+ react:'<path d="M50 14v17M50 69v17M14 50h17M69 50h17M25 25l12 12M63 63l12 12M75 25L63 37M37 63L25 75" stroke="#fde68a" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="50" r="18" fill="#f97316"/><path d="M50 39v12l8 6" stroke="#fff" stroke-width="4" fill="none"/>'
+ };
+ var colors={teal:'#0f766e',indigo:'#4338ca',blue:'#1d4ed8',cyan:'#075985',slate:'#334155',pink:'#9d174d',orange:'#9a3412',green:'#166534',gray:'#475569',amber:'#92400e',red:'#9f1239'};
+ function cover(g){return '<div class="fc-game-cover" style="background:linear-gradient(135deg,'+colors[g]+',#0f172a)"><svg viewBox="0 0 100 100" aria-hidden="true">'+art[g]+'</svg></div>'}
+ m.innerHTML='<button class="btn" id="bk" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Игры Funkiton</h2><div class="mu" style="margin:0 0 12px">Выбирай игру. Управление — прямо на игровом поле, где предусмотрено.</div><div class="fc-game-grid">'+games.map(function(x){return '<div class="fc-game-card" data-game="'+x[0]+'">'+cover(x[3])+'<div class="fc-game-info"><b>'+x[1]+'</b><div class="t">'+x[2]+'</div><div class="fc-game-rating" data-rating="'+x[0]+'">☆☆☆☆☆ · загрузка рейтинга</div></div></div>'}).join('')+'</div><div class="ls" style="margin-top:12px"><div style="flex:1"><b>LOW-POLY BEACH</b><div class="t">Игра от Funkiton Games</div></div><a class="btn" style="text-decoration:none;color:var(--pr)" href="https://funkitonbeach.vercel.app" target="_blank" rel="noopener noreferrer">Играть</a></div></div><div class="box" id="rk"><h2>Рекорды · Быстрый счёт</h2><div class="pad mu">Загрузка…</div></div>';
+ var css=document.createElement('style');css.textContent='.fc-game-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fc-game-card{overflow:hidden;border:1px solid var(--bd);border-radius:14px;background:var(--card);cursor:pointer;min-width:0}.fc-game-cover{height:116px;display:flex;align-items:center;justify-content:center}.fc-game-cover svg{width:92px;height:92px;filter:drop-shadow(0 5px 9px #0005)}.fc-game-info{padding:10px}.fc-game-info b{display:block;font-size:14px}.fc-game-info .t{min-height:30px}.fc-game-rating{font-size:12px;color:var(--muted);margin-top:7px;cursor:pointer}.fc-game-card:active{transform:scale(.98)}@media(min-width:650px){.fc-game-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}';m.appendChild(css);
  $("#bk").onclick=function(){go("more")};
- m.querySelectorAll("[data-game]").forEach(function(e){e.onclick=function(){var g=e.dataset.game;if(g==="space")vArcade(u,m,"space");else if(g==="platform")vArcade(u,m,"platform");else if(g==="math")vMath(u,m);else if(g==="ttt")vTtt(u,m);else if(g==="c4")vConnect(u,m);else if(g==="sea")vSea(u,m);else if(g==="chess")vChess(u,m);else if(g==="memory")vMemory(u,m);else if(g==="2048")v2048(u,m);else if(g==="snake")vSnake(u,m);else if(g==="mines")vMines(u,m);else if(g==="rps")vRps(u,m);else if(g==="react")vReact(u,m)}});
- rating(u)
+ m.querySelectorAll("[data-game]").forEach(function(e){e.onclick=function(){var g=e.dataset.game;if(g==="math")vMath(u,m);else if(g==="ttt")vTtt(u,m);else if(g==="c4")vConnect(u,m);else if(g==="sea")vSea(u,m);else if(g==="chess")vChess(u,m);else if(g==="memory")vMemory(u,m);else if(g==="2048")v2048(u,m);else if(g==="snake")vSnake(u,m);else if(g==="mines")vMines(u,m);else if(g==="rps")vRps(u,m);else if(g==="react")vReact(u,m)}});
+ gameRatings(u,m,games);rating(u)
+}
+function gameRatings(u,m,games){
+ cap("db").then(function(db){
+  if(!db){m.querySelectorAll("[data-rating]").forEach(function(e){e.textContent="Рейтинг временно недоступен"});return}
+  games.forEach(function(g){
+   var el=m.querySelector('[data-rating="'+g[0]+'"]');if(!el)return;
+   db.collection("game_ratings").where("game","==",g[0]).onSnapshot(function(s){
+    if(!m.contains(el))return;
+    var docs=s.docs,avg=docs.length?docs.reduce(function(a,d){return a+(Number(d.data().stars)||0)},0)/docs.length:0;
+    el.textContent=docs.length?("★".repeat(Math.round(avg))+"☆".repeat(5-Math.round(avg))+" · "+avg.toFixed(1)+"/5 · "+docs.length+" оценок"):"☆☆☆☆☆ · пока нет оценок";
+    if(!el.dataset.vote){el.dataset.vote="1";el.title="Нажми, чтобы оценить игру";el.onclick=function(ev){ev.stopPropagation();var old=docs.find(function(d){return d.id===u.login+"_"+g[0]});var pick=prompt("Оцени игру от 1 до 5:",old?String(old.data().stars):"5");if(pick===null)return;var n=Number(pick);if(!Number.isInteger(n)||n<1||n>5){alert("Нужно число от 1 до 5.");return}db.collection("game_ratings").doc(u.login+"_"+g[0]).set({game:g[0],stars:n,user:u.login,name:u.name,class:LCLS(u),updatedAt:Date.now()},{merge:true}).catch(function(){alert("Не удалось сохранить оценку: проверьте разрешения базы данных.")})}}
+   },function(){if(m.contains(el))el.textContent="Рейтинг временно недоступен"});
+  });
+ }).catch(function(){});
 }
 function vTtt(u,m){
  var a=Array(9).fill(""),turn="X",done=false,mode="bot",busy=false;
