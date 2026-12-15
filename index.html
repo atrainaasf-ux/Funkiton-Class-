@@ -196,18 +196,20 @@ function vGames(u,m){
  gameRatings(u,m,games);rating(u)
 }
 function gameRatings(u,m,games){
- cap("db").then(function(db){
-  if(!db){m.querySelectorAll("[data-rating]").forEach(function(e){e.textContent="Рейтинг временно недоступен"});return}
-  games.forEach(function(g){
-   var el=m.querySelector('[data-rating="'+g[0]+'"]');if(!el)return;
-   db.collection("game_ratings").where("game","==",g[0]).onSnapshot(function(s){
-    if(!m.contains(el))return;
-    var docs=s.docs,avg=docs.length?docs.reduce(function(a,d){return a+(Number(d.data().stars)||0)},0)/docs.length:0;
-    el.textContent=docs.length?("★".repeat(Math.round(avg))+"☆".repeat(5-Math.round(avg))+" · "+avg.toFixed(1)+"/5 · "+docs.length+" оценок"):"☆☆☆☆☆ · пока нет оценок";
-    if(!el.dataset.vote){el.dataset.vote="1";el.title="Нажми, чтобы оценить игру";el.onclick=function(ev){ev.stopPropagation();var old=docs.find(function(d){return d.id===u.login+"_"+g[0]});var pick=prompt("Оцени игру от 1 до 5:",old?String(old.data().stars):"5");if(pick===null)return;var n=Number(pick);if(!Number.isInteger(n)||n<1||n>5){alert("Нужно число от 1 до 5.");return}db.collection("game_ratings").doc(u.login+"_"+g[0]).set({game:g[0],stars:n,user:u.login,name:u.name,class:LCLS(u),updatedAt:Date.now()},{merge:true}).catch(function(){alert("Не удалось сохранить оценку: проверьте разрешения базы данных.")})}}
-   },function(){if(m.contains(el))el.textContent="Рейтинг временно недоступен"});
-  });
- }).catch(function(){});
+ var voter=ld("fc_game_voter",null);
+ if(!voter){voter=window.crypto&&crypto.randomUUID?crypto.randomUUID():"v"+Math.random().toString(36).slice(2)+Date.now().toString(36);sv("fc_game_voter",voter)}
+ function refresh(g,el){
+  fetch("/api/games?action=ratings&game="+encodeURIComponent(g)+"&visitor="+encodeURIComponent(voter),{credentials:"same-origin"}).then(function(r){if(!r.ok)throw Error("ratings");return r.json()}).then(function(d){
+   if(!m.contains(el))return;
+   var avg=Number(d.average)||0,count=Number(d.count)||0;
+   el.textContent=count?("★".repeat(Math.round(avg))+"☆".repeat(5-Math.round(avg))+" · "+avg.toFixed(1)+"/5 · "+count+" оценок"):"☆☆☆☆☆ · пока нет оценок";
+   el.title=d.mine?"Твоя оценка: "+d.mine+" из 5. Нажми, чтобы изменить.":"Нажми, чтобы оценить";
+   el.onclick=function(ev){ev.stopPropagation();var pick=prompt("Поставь оценку от 1 до 5 звёзд:",d.mine?String(d.mine):"5");if(pick===null)return;var n=Number(pick);if(!Number.isInteger(n)||n<1||n>5){alert("Введи число от 1 до 5.");return}
+    fetch("/api/games",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"rate",game:g,stars:n,visitor:voter})}).then(function(r){if(!r.ok)throw Error("save");return r.json()}).then(function(){refresh(g,el)}).catch(function(){alert("Не удалось сохранить оценку. Попробуй позже.")});
+   };
+  }).catch(function(){if(m.contains(el))el.textContent="Рейтинг пока недоступен"});
+ }
+ games.forEach(function(g){var el=m.querySelector('[data-rating="'+g[0]+'"]');if(el)refresh(g[0],el)});
 }
 function vTtt(u,m){
  var a=Array(9).fill(""),turn="X",done=false,mode="bot",busy=false;
