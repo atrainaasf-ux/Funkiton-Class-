@@ -60,7 +60,9 @@ module.exports = async function handler(req, res) {
       if (!statusResponse.ok || !status) {
         return json(res, 502, { error: 'Не удалось проверить готовность теста. Попробуй ещё раз.' });
       }
-      if (status.is_possible === false) {\n        return json(res, 503, { error: 'Сейчас нет свободной модели для этого запроса. Попробуй позже.' });\n      }\n      if (status.faulted) {
+      if (status.is_possible === false) {
+        return json(res, 503, { error: 'Сейчас нет свободной модели для этого запроса. Попробуй позже.' });
+      }\n      if (status.faulted) {
         return json(res, 502, { error: status.fault_reason || 'Бесплатная модель не смогла создать тест.' });
       }
       if (status.done) {
