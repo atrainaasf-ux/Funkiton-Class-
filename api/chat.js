@@ -94,12 +94,50 @@ module.exports = async function handler(req, res) {
   ].join('\n');
 
   try {
-    const response = await fetch('https://text.pollinations.ai/openai', {
+    // AI Horde is a volunteer-run, free inference network.
+    // Anonymous access is supported by its official OpenAI-compatible API.
+    const timeout = AbortSignal.timeout(25_000);
+    const catalogResponse = await fetch('https://oai.aihorde.net/v1/models', {
+      headers: { 'Authorization': 'Bearer 0000000000' },
+      signal: timeout
+    });
+    if (!catalogResponse.ok) {
+      console.error('AI Horde model catalog error:', catalogResponse.status);
+      return json(res, 503, { error: 'Бесплатный ИИ сейчас недоступен. Попробуй позже.' });
+    }
+
+    const catalog = await catalogResponse.json();
+    const candidates = (Array.isArray(catalog.data) ? catalog.data : [])
+      .filter(model =>
+        typeof model.id === 'string' &&
+        /^(Qwen\/|koboldcpp\/(Qwen|Gemma|Llama|Apertus|LFM))/i.test(model.id) &&
+        !/heretic|uncensored|abliterated/i.test(model.id) &&
+        (model.context_length || 0) >= 8192 &&
+        (model.top_provider?.max_completion_tokens || 0) >= 700 &&
+        (model.x_horde?.workers || 0) > 0
+      )
+      .sort((a, b) => {
+        const preferred = id => /^Qwen\//i.test(id) ? 1 : 0;
+        if (preferred(b.id) !== preferred(a.id)) return preferred(b.id) - preferred(a.id);
+        const workerDiff = (b.x_horde?.workers || 0) - (a.x_horde?.workers || 0);
+        if (workerDiff) return workerDiff;
+        return (a.x_horde?.queued || 0) - (b.x_horde?.queued || 0);
+      });
+
+    if (!candidates.length) {
+      return json(res, 503, { error: 'Сейчас нет свободных совместимых ИИ-моделей. Попробуй немного позже.' });
+    }
+
+    const selectedModel = candidates[0].id;
+    const response = await fetch('https://oai.aihorde.net/v1/chat/completions', {
       method: 'POST',
       headers: {
+        'Authorization': 'Bearer 0000000000',
         'Content-Type': 'application/json'
       },
+      signal: timeout,
       body: JSON.stringify({
+        model: selectedModel,
         messages: [{ role: 'system', content: system }, ...clean],
         max_tokens: MAX_OUTPUT_TOKENS,
         temperature: 0.6
@@ -108,16 +146,16 @@ module.exports = async function handler(req, res) {
 
     const data = await response.json();
     if (!response.ok) {
-      console.error('Pollinations API error:', response.status, data.error?.message || 'unknown');
-      if (response.status === 402 || response.status === 429) {
-        return json(res, 429, { error: 'Бесплатный ИИ сейчас занят или достигнут лимит. Подожди немного и попробуй снова.' });
+      console.error('AI Horde API error:', response.status, data.error?.message || data.message || 'unknown');
+      if (response.status === 429 || response.status === 503) {
+        return json(res, 503, { error: 'Очередь бесплатного ИИ перегружена. Попробуй ещё раз чуть позже.' });
       }
-      return json(res, 502, { error: 'Бесплатная AI-модель сейчас недоступна. Попробуй позже.' });
+      return json(res, 502, { error: 'Бесплатная AI-модель не смогла обработать запрос. Попробуй ещё раз.' });
     }
 
     const answer = data.choices?.[0]?.message?.content;
     if (typeof answer !== 'string' || !answer.trim()) {
-      return json(res, 502, { error: 'AI вернул пустой ответ. Попробуй ещё раз.' });
+      return json(res, 502, { error: 'ИИ вернул пустой ответ. Попробуй ещё раз.' });
     }
     return json(res, 200, { answer: answer.trim() });
   } catch (error) {
