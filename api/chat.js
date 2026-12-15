@@ -96,10 +96,10 @@ module.exports = async function handler(req, res) {
   try {
     // AI Horde is a volunteer-run, free inference network.
     // Anonymous access is supported by its official OpenAI-compatible API.
-    const timeout = AbortSignal.timeout(25_000);
+    const catalogTimeout = AbortSignal.timeout(8_000);
     const catalogResponse = await fetch('https://oai.aihorde.net/v1/models', {
       headers: { 'Authorization': 'Bearer 0000000000' },
-      signal: timeout
+      signal: catalogTimeout
     });
     if (!catalogResponse.ok) {
       console.error('AI Horde model catalog error:', catalogResponse.status);
@@ -129,15 +129,19 @@ module.exports = async function handler(req, res) {
     }
 
     const selectedModel = candidates[0].id;
+    // Horde workers are volunteer-hosted; give generation its own budget,
+    // separate from the model-catalog lookup. Fail fast when no worker is free.
+    const generationTimeout = AbortSignal.timeout(55_000);
     const response = await fetch('https://oai.aihorde.net/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': 'Bearer 0000000000',
         'Content-Type': 'application/json'
       },
-      signal: timeout,
+      signal: generationTimeout,
       body: JSON.stringify({
         model: selectedModel,
+        horde: { availability_mode: 'fail_fast', include_reasoning: false },
         messages: [{ role: 'system', content: system }, ...clean],
         max_tokens: MAX_OUTPUT_TOKENS,
         temperature: 0.6
