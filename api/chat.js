@@ -44,6 +44,38 @@ module.exports = async function handler(req, res) {
   }
 
   const body = req.body || {};
+  if (body.action === 'practice-poll') {
+    const requestId = typeof body.requestId === 'string' ? body.requestId : '';
+    if (!/^[a-zA-Z0-9-]{8,100}$/.test(requestId)) {
+      return json(res, 400, { error: 'Некорректный номер задания.' });
+    }
+    try {
+      const statusResponse = await fetch('https://aihorde.net/api/v2/generate/chat/status/' + encodeURIComponent(requestId), {
+        headers: { 'apikey': '0000000000', 'Client-Agent': 'Funkiton-Class:1.0' },
+        signal: AbortSignal.timeout(8_000)
+      });
+      const raw = await statusResponse.text();
+      let status;
+      try { status = JSON.parse(raw); } catch { status = null; }
+      if (!statusResponse.ok || !status) {
+        return json(res, 502, { error: 'Не удалось проверить готовность теста. Попробуй ещё раз.' });
+      }
+      if (status.faulted) {
+        return json(res, 502, { error: status.fault_reason || 'Бесплатная модель не смогла создать тест.' });
+      }
+      if (status.done) {
+        const answer = status.generations?.[0]?.message?.content || status.generations?.[0]?.text;
+        if (typeof answer !== 'string' || !answer.trim()) {
+          return json(res, 502, { error: 'ИИ вернул пустой тест. Попробуй ещё раз.' });
+        }
+        return json(res, 200, { done: true, answer: answer.trim() });
+      }
+      return json(res, 200, { done: false, queuePosition: status.queue_position || 0 });
+    } catch (error) {
+      console.error('Funkiton practice status failed:', error.message);
+      return json(res, 502, { error: 'Не удалось проверить готовность теста. Попробуй ещё раз.' });
+    }
+  }
   const login = typeof body.login === 'string'
     ? body.login.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40)
     : '';
@@ -94,6 +126,44 @@ module.exports = async function handler(req, res) {
   ].join('\n');
 
   try {
+    if (body.action === 'practice-start') {
+      const catalogResponse = await fetch('https://oai.aihorde.net/v1/models', {
+        headers: { 'Authorization': 'Bearer 0000000000' },
+        signal: AbortSignal.timeout(8_000)
+      });
+      if (!catalogResponse.ok) return json(res, 503, { error: 'Бесплатный ИИ сейчас недоступен. Попробуй позже.' });
+      const catalog = await catalogResponse.json();
+      const candidates = (Array.isArray(catalog.data) ? catalog.data : [])
+        .filter(model => typeof model.id === 'string' &&
+          /^(Qwen\\/|koboldcpp\\/(Qwen|Gemma|Llama|Apertus|LFM))/i.test(model.id) &&
+          !/heretic|uncensored|abliterated/i.test(model.id) &&
+          (model.context_length || 0) >= 8192 &&
+          (model.top_provider?.max_completion_tokens || 0) >= 700 &&
+          (model.x_horde?.workers || 0) > 0)
+        .sort((a, b) => (b.x_horde?.workers || 0) - (a.x_horde?.workers || 0) ||
+          (a.x_horde?.queued || 0) - (b.x_horde?.queued || 0));
+      if (!candidates.length) return json(res, 503, { error: 'Сейчас нет свободных ИИ-моделей. Попробуй позже.' });
+      const submitResponse = await fetch('https://aihorde.net/api/v2/generate/chat/async', {
+        method: 'POST',
+        headers: { 'apikey': '0000000000', 'Client-Agent': 'Funkiton-Class:1.0', 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8_000),
+        body: JSON.stringify({
+          model: candidates[0].id,
+          messages: [{ role: 'system', content: system }, ...clean],
+          max_tokens: 700,
+          temperature: 0.6,
+          horde: { availability_mode: 'fail_fast', include_reasoning: false, context_fit: 'truncate_oldest' }
+        })
+      });
+      const submitRaw = await submitResponse.text();
+      let submitted;
+      try { submitted = JSON.parse(submitRaw); } catch { submitted = null; }
+      if (!submitResponse.ok || !submitted?.id) {
+        console.error('AI Horde practice submit error:', submitResponse.status, submitRaw.slice(0, 300));
+        return json(res, 503, { error: submitted?.message || 'Не удалось запустить создание теста. Попробуй ещё раз.' });
+      }
+      return json(res, 200, { requestId: submitted.id });
+    }
     // AI Horde is a volunteer-run, free inference network.
     // Anonymous access is supported by its official OpenAI-compatible API.
     const catalogTimeout = AbortSignal.timeout(8_000);
