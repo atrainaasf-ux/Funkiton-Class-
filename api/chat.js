@@ -1,16 +1,16 @@
 // Funkiton AI — Vercel Serverless Function
-// Add OPENAI_API_KEY in Vercel Project Settings → Environment Variables.
-// Optional: OPENAI_MODEL (defaults to the lower-cost gpt-6-luna).
+// Provider: OpenRouter free-model router.
+// Required Vercel environment variable: OPENROUTER_API_KEY
 const crypto = require('node:crypto');
 
-const MODEL = process.env.OPENAI_MODEL || 'gpt-6-luna';
+const MODEL = process.env.OPENROUTER_MODEL || 'openrouter/free';
 const MAX_OUTPUT_TOKENS = 700;
 const PER_MINUTE_PER_LOGIN = 4;
 const DAILY_PER_LOGIN = 25;
-const DAILY_PER_IP = 60;
+const DAILY_PER_IP = 50;
 
-// Best-effort per-instance throttling. It needs no external Redis account.
-// Vercel may run multiple instances, so this is not a global hard spending cap.
+// Best-effort per-instance throttling. Serverless instances are not shared,
+// so the provider's own free-tier limits remain the final guardrail.
 const counters = globalThis.__funkitonAiCounters || (globalThis.__funkitonAiCounters = new Map());
 
 function json(res, status, body) {
@@ -45,8 +45,8 @@ module.exports = async function handler(req, res) {
     return json(res, 405, { error: 'Method not allowed' });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
-    return json(res, 503, { error: 'Funkiton AI is waiting for its OpenAI API key in Vercel.' });
+  if (!process.env.OPENROUTER_API_KEY) {
+    return json(res, 503, { error: 'Funkiton AI ещё не подключён: нужен ключ бесплатного API-провайдера.' });
   }
 
   const body = req.body || {};
@@ -85,10 +85,10 @@ module.exports = async function handler(req, res) {
     hit('account-day:' + day + ':' + accountHash, 86_400_000) > DAILY_PER_LOGIN ||
     hit('ip-day:' + day + ':' + ipHash, 86_400_000) > DAILY_PER_IP
   ) {
-    return json(res, 429, { error: 'Достигнут лимит запросов. Попробуй позже.' });
+    return json(res, 429, { error: 'Достигнут дневной лимит Funkiton AI. Попробуй позже.' });
   }
 
-  const instructions = [
+  const system = [
     'Ты — Funkiton AI, учебный помощник школьного приложения Funkiton Class.',
     'Помогай со школьными предметами и общими знаниями. Объясняй понятно, по возрасту ученика, спокойно и уважительно.',
     'Для школьных задач показывай формулу, подстановку, вычисления и ответ; если просят только ответ — отвечай кратко.',
@@ -100,40 +100,35 @@ module.exports = async function handler(req, res) {
   ].join('\n');
 
   try {
-    const response = await fetch('https://api.openai.com/v1/responses', {
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
-        Authorization: 'Bearer ' + process.env.OPENAI_API_KEY,
-        'Content-Type': 'application/json'
+        Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://funkitonclass.vercel.app',
+        'X-Title': 'Funkiton Class'
       },
       body: JSON.stringify({
         model: MODEL,
-        instructions,
-        input: clean.map(message => ({ role: message.role, content: message.content })),
-        max_output_tokens: MAX_OUTPUT_TOKENS,
-        store: false
+        messages: [{ role: 'system', content: system }, ...clean],
+        max_tokens: MAX_OUTPUT_TOKENS,
+        temperature: 0.6
       })
     });
 
     const data = await response.json();
     if (!response.ok) {
-      console.error('OpenAI API error:', response.status, data.error?.code || data.error?.type || 'unknown');
-      return json(res, 502, { error: 'Ошибка подключения к AI. Проверь API key, доступ к модели и баланс API.' });
+      console.error('OpenRouter API error:', response.status, data.error?.code || data.error?.message || 'unknown');
+      return json(res, 502, { error: 'Бесплатная AI-модель сейчас недоступна или достигнут лимит. Попробуй позже.' });
     }
 
-    let answer = typeof data.output_text === 'string' ? data.output_text : '';
-    if (!answer && Array.isArray(data.output)) {
-      answer = data.output
-        .flatMap(item => Array.isArray(item.content) ? item.content : [])
-        .filter(item => item.type === 'output_text' && typeof item.text === 'string')
-        .map(item => item.text)
-        .join('\n');
+    const answer = data.choices?.[0]?.message?.content;
+    if (typeof answer !== 'string' || !answer.trim()) {
+      return json(res, 502, { error: 'AI вернул пустой ответ. Попробуй ещё раз.' });
     }
-    answer = answer.trim();
-    if (!answer) return json(res, 502, { error: 'AI вернул пустой ответ. Попробуй ещё раз.' });
-    return json(res, 200, { answer });
+    return json(res, 200, { answer: answer.trim() });
   } catch (error) {
     console.error('Funkiton AI request failed:', error.message);
-    return json(res, 502, { error: 'Не удалось связаться с AI. Попробуй позже.' });
+    return json(res, 502, { error: 'Не удалось связаться с бесплатной AI-моделью. Попробуй позже.' });
   }
 };
