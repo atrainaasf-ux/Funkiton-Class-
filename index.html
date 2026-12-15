@@ -218,7 +218,7 @@ function vSea(u,m){
  function place(start,end){
   var r1=Math.floor(start/10),c1=start%10,r2=Math.floor(end/10),c2=end%10;
   var vertical=Math.abs(r2-r1)>=Math.abs(c2-c1),dir=vertical?"v":"h",len=sizes[idx],r=Math.min(r1,r2),c=Math.min(c1,c2);
-  if(!vertical&&c2<c1)c=c1;if(vertical&&r2<r1)r=r1;
+  
   if(start===end)dir="h";
   var out=[];for(var k=0;k<len;k++){var rr=r+(dir==="v"?k:0),cc=c+(dir==="h"?k:0);if(rr>=10||cc>=10)return false;var z=rr*10+cc;if(boards[player][z])return false;out.push(z)}
   out.forEach(function(z){boards[player][z]=1});idx++;return true;
