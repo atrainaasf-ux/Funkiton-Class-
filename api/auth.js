@@ -122,7 +122,7 @@ module.exports = async function handler(req, res) {
       if(!user || user.role!=='admin') return json(res,403,{error:'Только администратор может приглашать.'});
       const role=body.role==='teacher'?'teacher':'student';
       const token=crypto.randomBytes(24).toString('base64url');
-      await pool.query(\"INSERT INTO fc_invites(token_hash,role,created_by,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '7 days')\",[crypto.createHash('sha256').update(token).digest('hex'),role,user.id]);
+      await pool.query("INSERT INTO fc_invites(token_hash,role,created_by,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '7 days')",[crypto.createHash('sha256').update(token).digest('hex'),role,user.id]);
       return json(res,200,{invite:token,role,expiresInDays:7});
     }
     return json(res,400,{error:'Неизвестное действие.'});
