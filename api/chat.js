@@ -99,6 +99,62 @@ module.exports = async function handler(req, res) {
     return json(res, 400, { error: 'A user message is required' });
   }
 
+  // Deterministic arithmetic: do not ask a language model to calculate.
+  function exactArithmetic(text) {
+    let s = String(text || '').trim();
+    s = s.replace(/^(сколько будет|посчитай|вычисли|реши|ответ)\s*[:：-]?\s*/i, '');
+    s = s.replace(/[?？=]+$/g, '').replace(/[×✕]/g, '*').replace(/[÷:]/g, '/').replace(/[−–—]/g, '-').replace(/,/g, '.').trim();
+    if (!s || s.length > 80 || !/^[0-9+*/().%\s^\-]+$/.test(s)) return null;
+    const ts = s.match(/\d+(?:\.\d*)?|\.\d+|[()+*/%\-^]/g);
+    if (!ts || ts.join('').replace(/\s/g,'') !== s.replace(/\s/g,'')) return null;
+    let p = 0;
+    function atom() {
+      const t = ts[p++];
+      if (t === '+') return atom();
+      if (t === '-') return -atom();
+      if (t === '(') {
+        const v = sum();
+        if (ts[p++] !== ')') throw Error('paren');
+        return v;
+      }
+      if (!t || !/^\d/.test(t) && t[0] !== '.') throw Error('number');
+      return Number(t);
+    }
+    function pow() {
+      const a = atom();
+      if (ts[p] === '^') { p++; return Math.pow(a, pow()); }
+      return a;
+    }
+    function product() {
+      let v = pow();
+      while (['*','/','%'].includes(ts[p])) {
+        const op = ts[p++], b = pow();
+        if ((op === '/' || op === '%') && b === 0) throw Error('zero');
+        v = op === '*' ? v*b : op === '/' ? v/b : v%b;
+      }
+      return v;
+    }
+    function sum() {
+      let v = product();
+      while (ts[p] === '+' || ts[p] === '-') {
+        const op = ts[p++], b = product();
+        v = op === '+' ? v+b : v-b;
+      }
+      return v;
+    }
+    try {
+      const n = sum();
+      if (p !== ts.length || !Number.isFinite(n)) return null;
+      const cleanNumber = Number(n.toPrecision(12));
+      return s + ' = ' + cleanNumber;
+    } catch (_) { return null; }
+  }
+
+  if (body.action === 'chat-start') {
+    const result = exactArithmetic(clean[clean.length - 1].content);
+    if (result !== null) return json(res, 200, { answer: result });
+  }
+
   pruneCounters();
   const forwarded = req.headers['x-forwarded-for'];
   const ip = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : 'unknown').slice(0, 80);
