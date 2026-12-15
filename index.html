@@ -190,7 +190,7 @@ function loadGameLeaders(u,m){
  fetch("/api/games?action=leaderboard",{credentials:"same-origin"}).then(function(r){if(!r.ok)throw Error("leaderboard");return r.json()}).then(function(d){
   if(!m.contains(el))return;
   var rows=d.rows||[];
-  el.innerHTML='<h2>Рейтинг игроков</h2>'+(rows.length?rows.map(function(x,i){return '<div class="ls'+(x.login===u.login?" now":"")+'"><div class="dt">'+(i+1)+'</div><div style="flex:1;min-width:0"><b>'+esc(x.name||"Игрок")+'</b><div class="t">'+esc(x.class_name||"")+' · '+esc(x.game_name||"Быстрый счёт")+'</div></div><b>'+Number(x.score||0)+' очк.</b></div>'}).join(""):'<div class="pad mu">Пока нет результатов. Сыграй в «Быстрый счёт», чтобы попасть в таблицу.</div>');
+  el.innerHTML='<h2>Рейтинг игроков</h2>'+(rows.length?rows.map(function(x,i){return '<div class="ls'+(x.login===u.login?" now":"")+'"><div class="dt">'+(i+1)+'</div><div style="flex:1;min-width:0"><b>'+esc(x.name||"Игрок")+'</b><div class="t">'+esc(x.class_name||"")+' · Игр: '+Number(x.games_played||0)+'</div></div><b>'+Number(x.score||0)+' очк.</b></div>'}).join(""):'<div class="pad mu">Пока нет результатов. Сыграй в «Быстрый счёт», чтобы попасть в таблицу.</div>');
  }).catch(function(){if(m.contains(el))el.innerHTML='<h2>Рейтинг игроков</h2><div class="pad mu">Рейтинг временно недоступен.</div>'});
 }
 function submitGameScore(u,game,score){
