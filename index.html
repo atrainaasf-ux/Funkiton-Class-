@@ -70,6 +70,7 @@ nav button{font-size:11px}
 .pk button{border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:6px;padding:10px 0;font:inherit;font-size:14px;cursor:pointer}
 .pk button.on{background:var(--pr);border-color:var(--pr);color:#fff}
 .ta{width:100%;border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:6px;padding:10px;font:inherit;font-size:16px;resize:vertical}
+ .pk button{min-height:44px;font-size:15px}.pk button:nth-child(5n){color:var(--pr);font-weight:700}
 </style>
 </head>
 <body>
@@ -130,9 +131,9 @@ function initSt(){var d=new Date().getDay();st=d==0||d==6?{off:1,day:0}:{off:0,d
 function go(v){view=v;if(!st)initSt();shell()}
 function shell(){unsub();var u=users[cur];if(!u)return auth();
  var T=[["home","Главная"],["sch","Расписание"],["soch","СОР/СОЧ"],["can","Столовая"],["ai","ИИ"],["more","Ещё"]];
- app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
+ app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim","calc"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
  app.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});$("#avb").onclick=function(){go("me")};
- ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch,bilim:vBilim})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
+ ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch,bilim:vBilim,calc:vCalc})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
 function lessons(u,di,date,hl){var L=(TT[u.grade+u.letter]||[])[di]||[],h=HOL[key(date)];
  if(h)return '<div class="pad mu">Выходной: '+esc(h)+'</div>';if(!L.length)return '<div class="pad mu">Уроков нет</div>';
  var now=new Date(),mn=now.getHours()*60+now.getMinutes(),isT=key(date)==key(now);
@@ -247,7 +248,7 @@ function vTch(u,m){m.innerHTML=BK+'<div class="box"><h2>Панель учите�
 /* рейтинг */
 function rating(u){cap("db").then(function(db){var el=$("#rk");if(!el)return;if(!db){el.lastChild.textContent="Рейтинг работает только в версии по ссылке на claude.ai.";return}
  unsubs.push(db.collection("scores").orderBy("s","desc").limit(10).onSnapshot(function(s){var el=$("#rk");if(!el)return;var a=s.docs.filter(function(d){var x=d.data();return x&&typeof x.s=="number"});el.innerHTML="<h2>Рейтинг · Быстрый счёт</h2>"+(a.length?"":'<div class="pad mu">Пока никого. Сыграйте первым</div>')+a.map(function(d,i){var x=d.data();return '<div class="ls'+(d.id==u.login?" now":"")+'"><div class="dt">'+(i+1)+'</div><div style="flex:1;min-width:0"><div>'+esc(String(x.n||"Ученик"))+'</div><div class="t">'+esc(String(x.c||""))+'</div></div><b>'+x.s+"</b></div>"}).join("")},function(){el.lastChild.textContent="Не удалось загрузить рейтинг"}))}).catch(function(){})}
-function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["me","Аккаунт","Имя, класс, фото, новый пароль"]];
+function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["me","Аккаунт","Имя, класс, фото, новый пароль"]];
  m.innerHTML='<div class="box">'+I.map(function(x){return '<div class="ls" data-go="'+x[0]+'" style="cursor:pointer"><div style="flex:1"><div>'+x[1]+'</div><div class="t">'+x[2]+'</div></div><span class="mu">›</span></div>'}).join("")+'</div>';
  m.querySelectorAll("[data-go]").forEach(function(e){e.onclick=function(){go(e.dataset.go)}})}
 
@@ -316,8 +317,41 @@ function tkRender(u,showForm){var box=$("#tk"),a=tasks(u).slice().sort(function(
   $("#tc").onclick=function(){tkRender(u)};
   $("#tsv").onclick=function(){var v=$("#tt").value.trim();if(!v){$("#tt").focus();return}var l=tasks(u);l.push({id:Date.now(),s:s.value,t:v,due:d.value||key(today()),done:0});sv("fc_tk_"+u.login,l);tkRender(u)}}
  else $("#ta").onclick=function(){tkRender(u,true)}}
-function vHome(u,m){var t=today(),di=(t.getDay()+6)%7,wk=di<5,l=soch(u).filter(function(e){return e.d&&days(e.d)>=0}).slice(0,3);
- m.innerHTML='<div class="box pad" id="lt"></div><div class="box" id="hw" hidden></div><div class="box"><h2>Сегодня, '+t.getDate()+' '+MON[t.getMonth()]+'</h2>'+(wk?lessons(u,di,t):'<div class="pad mu">Сегодня выходной</div>')+'</div><div class="box" id="tk"></div>'+(l.length?'<div class="box"><h2>Ближайшие СОЧ</h2>'+evs(l)+'</div>':'');tkRender(u);ltTick(u);loadHw(u)}
+
+function vCalc(u,m){
+ var deg=true;
+ m.innerHTML='<button class="btn" id="cbk" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Умный инженерный калькулятор</h2><div class="pad"><label>Выражение</label><input id="ce" value="0" inputmode="decimal" style="font-size:23px;text-align:right;font-family:ui-monospace,monospace"><div class="mu" id="cmode" style="text-align:right;margin-top:6px">Режим: DEG</div><div class="pk" id="ckeys" style="grid-template-columns:repeat(5,1fr);margin-top:12px"></div><div class="box pad" style="margin-top:12px"><div class="mu">Результат</div><div id="cres" style="font-size:25px;font-weight:700;overflow-wrap:anywhere">0</div></div><div class="mu">sin, cos, tan, обратные функции, √, степени, log, ln, π и e.</div></div></div>';
+ var inp=$("#ce"),res=$("#cres"),grid=$("#ckeys");
+ $("#cbk").onclick=function(){go("more")};
+ function calc(){
+  try{
+   var x=inp.value.replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/π/g,"PI").replace(/\^/g,"**");
+   if(!/^[0-9+*/().,%\sA-Za-z_-]+$/.test(x)||/(?:__|constructor|prototype|window|document|global|this)/i.test(x))throw 1;
+   var names=["sin","cos","tan","asin","acos","atan","sqrt","log","ln","abs","PI","E"];
+   var words=x.match(/[A-Za-z_]+/g)||[];if(words.some(function(w){return names.indexOf(w)<0}))throw 1;
+   var fn=Function("sin","cos","tan","asin","acos","atan","sqrt","log","ln","abs","PI","E","return ("+x+")");
+   var rad=function(v){return deg?v*Math.PI/180:v},ang=function(v){return deg?v*180/Math.PI:v};
+   var v=fn(function(a){return Math.sin(rad(a))},function(a){return Math.cos(rad(a))},function(a){return Math.tan(rad(a))},function(a){return ang(Math.asin(a))},function(a){return ang(Math.acos(a))},function(a){return ang(Math.atan(a))},Math.sqrt,Math.log10,Math.log,Math.abs,Math.PI,Math.E);
+   if(typeof v!=="number"||!Number.isFinite(v))throw 1;
+   res.textContent=Number(v.toPrecision(12)).toString();
+  }catch(e){res.textContent="Проверь выражение"}
+ }
+ var keys=["7","8","9","÷","sin","4","5","6","×","cos","1","2","3","−","tan","0",".","(",")","+","π","e","√","^","=","log","ln","abs","RAD/DEG","AC","asin","acos","atan","DEL","%"];
+ keys.forEach(function(k){var b=document.createElement("button");b.textContent=k;b.onclick=function(){
+  if(k==="="){calc();return}
+  if(k==="AC"){inp.value="";res.textContent="0";return}
+  if(k==="DEL"){inp.value=inp.value.slice(0,-1);return}
+  if(k==="RAD/DEG"){deg=!deg;$("#cmode").textContent="Режим: "+(deg?"DEG":"RAD");return}
+  var v={"sin":"sin(","cos":"cos(","tan":"tan(","asin":"asin(","acos":"acos(","atan":"atan(","log":"log(","ln":"ln(","abs":"abs(","√":"sqrt(","π":"π","e":"E","÷":"/","×":"*","−":"-","^":"^"};
+  inp.value=(inp.value==="0"?"":inp.value)+(v[k]||k);inp.focus();
+ };grid.appendChild(b)});
+}
+
+function vHome(u,m){var t=dateOf(),di=st.day,wk=di<5,l=soch(u).filter(function(e){return e.d&&days(e.d)>=0}).slice(0,3);
+ var bd=bilimData,hw=[];if(bd&&Array.isArray(bd.schedule))bd.schedule.forEach(function(day){(day.subjects||[]).forEach(function(x){if(x.homeworkBody)hw.push({date:day.dateFormat||day.date||"",subject:x.label||"Предмет",body:x.homeworkBody})})});
+ m.innerHTML='<div class="box pad" id="lt"></div>'+dayTabs()+'<div class="box"><h2>'+DF[st.day]+', '+t.getDate()+' '+MON[t.getMonth()]+'</h2>'+(wk?lessons(u,di,t):'<div class="pad mu">Выходной</div>')+'</div><div class="box" id="hwbc"><h2>Домашние задания</h2>'+(hw.length?hw.map(function(x){return '<div class="ls"><div style="flex:1;min-width:0"><b>'+esc(x.subject)+'</b><div class="t">'+esc(x.date)+'</div><div>'+esc(x.body)+'</div></div></div>'}).join(""):'<div class="pad mu">'+(bd?"В расписании BilimClass заданий не найдено.":"Подключи BilimClass, чтобы загружать домашние задания автоматически.")+'</div>')+'</div><div class="box" id="hw" hidden></div><div class="box" id="tk"></div>'+(l.length?'<div class="box"><h2>Ближайшие СОЧ</h2>'+evs(l)+'</div>':'');
+ bindTabs(function(){vHome(u,m)});tkRender(u);ltTick(u);loadHw(u)}
+
 function cyc(d){var diff=Math.round((d-new Date(2026,11,14))/(7*864e5));return "w"+((((2+diff)%4)+4)%4+1)}
 function vCan(u,m){var d=dateOf(),w=MENU[cyc(monday(st.off))]||{},ids=["mon","tue","wed","thu","fri"],it=w[ids[st.day]]||[],h=HOL[key(d)],cats=[],body="";
  it.forEach(function(x){if(cats.indexOf(x[0])<0)cats.push(x[0])});
