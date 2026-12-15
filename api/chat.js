@@ -44,7 +44,7 @@ module.exports = async function handler(req, res) {
   }
 
   const body = req.body || {};
-  if (body.action === 'practice-poll') {
+  if (body.action === 'practice-poll' || body.action === 'chat-poll') {
     const requestId = typeof body.requestId === 'string' ? body.requestId : '';
     if (!/^[a-zA-Z0-9-]{8,100}$/.test(requestId)) {
       return json(res, 400, { error: 'Некорректный номер задания.' });
@@ -72,7 +72,7 @@ module.exports = async function handler(req, res) {
       }
       return json(res, 200, { done: false, queuePosition: status.queue_position || 0 });
     } catch (error) {
-      console.error('Funkiton practice status failed:', error.message);
+      console.error('Funkiton AI status failed:', error.message);
       return json(res, 502, { error: 'Не удалось проверить готовность теста. Попробуй ещё раз.' });
     }
   }
@@ -126,7 +126,7 @@ module.exports = async function handler(req, res) {
   ].join('\n');
 
   try {
-    if (body.action === 'practice-start') {
+    if (body.action === 'practice-start' || body.action === 'chat-start') {
       const catalogResponse = await fetch('https://oai.aihorde.net/v1/models', {
         headers: { 'Authorization': 'Bearer 0000000000' },
         signal: AbortSignal.timeout(8_000)
@@ -159,7 +159,7 @@ module.exports = async function handler(req, res) {
       let submitted;
       try { submitted = JSON.parse(submitRaw); } catch { submitted = null; }
       if (!submitResponse.ok || !submitted?.id) {
-        console.error('AI Horde practice submit error:', submitResponse.status, submitRaw.slice(0, 300));
+        console.error('AI Horde async submit error:', submitResponse.status, submitRaw.slice(0, 300));
         return json(res, 503, { error: submitted?.message || 'Не удалось запустить создание теста. Попробуй ещё раз.' });
       }
       return json(res, 200, { requestId: submitted.id });
