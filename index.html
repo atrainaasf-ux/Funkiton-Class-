@@ -130,9 +130,9 @@ function initSt(){var d=new Date().getDay();st=d==0||d==6?{off:1,day:0}:{off:0,d
 function go(v){view=v;if(!st)initSt();shell()}
 function shell(){unsub();var u=users[cur];if(!u)return auth();
  var T=[["home","Главная"],["sch","Расписание"],["soch","СОР/СОЧ"],["can","Столовая"],["ai","ИИ"],["more","Ещё"]];
- app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
+ app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
  app.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});$("#avb").onclick=function(){go("me")};
- ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
+ ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch,bilim:vBilim})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
 function lessons(u,di,date,hl){var L=(TT[u.grade+u.letter]||[])[di]||[],h=HOL[key(date)];
  if(h)return '<div class="pad mu">Выходной: '+esc(h)+'</div>';if(!L.length)return '<div class="pad mu">Уроков нет</div>';
  var now=new Date(),mn=now.getHours()*60+now.getMinutes(),isT=key(date)==key(now);
@@ -247,9 +247,52 @@ function vTch(u,m){m.innerHTML=BK+'<div class="box"><h2>Панель учите�
 /* рейтинг */
 function rating(u){cap("db").then(function(db){var el=$("#rk");if(!el)return;if(!db){el.lastChild.textContent="Рейтинг работает только в версии по ссылке на claude.ai.";return}
  unsubs.push(db.collection("scores").orderBy("s","desc").limit(10).onSnapshot(function(s){var el=$("#rk");if(!el)return;var a=s.docs.filter(function(d){var x=d.data();return x&&typeof x.s=="number"});el.innerHTML="<h2>Рейтинг · Быстрый счёт</h2>"+(a.length?"":'<div class="pad mu">Пока никого. Сыграйте первым</div>')+a.map(function(d,i){var x=d.data();return '<div class="ls'+(d.id==u.login?" now":"")+'"><div class="dt">'+(i+1)+'</div><div style="flex:1;min-width:0"><div>'+esc(String(x.n||"Ученик"))+'</div><div class="t">'+esc(String(x.c||""))+'</div></div><b>'+x.s+"</b></div>"}).join("")},function(){el.lastChild.textContent="Не удалось загрузить рейтинг"}))}).catch(function(){})}
-function vMore(u,m){var I=[["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["me","Аккаунт","Имя, класс, фото, новый пароль"]];
+function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["me","Аккаунт","Имя, класс, фото, новый пароль"]];
  m.innerHTML='<div class="box">'+I.map(function(x){return '<div class="ls" data-go="'+x[0]+'" style="cursor:pointer"><div style="flex:1"><div>'+x[1]+'</div><div class="t">'+x[2]+'</div></div><span class="mu">›</span></div>'}).join("")+'</div>';
  m.querySelectorAll("[data-go]").forEach(function(e){e.onclick=function(){go(e.dataset.go)}})}
+
+var bilimData=null;
+function vBilim(u,m){
+ var d=bilimData;
+ var profile=d&&d.profile||{};
+ var out='<button class="btn" id="bbk" style="margin-bottom:10px">← Ещё</button>'+
+ '<div class="box"><h2>Подключение BilimClass · экспериментально</h2><div class="pad">'+
+ '<p class="mu">Введи логин и пароль от собственного аккаунта BilimClass. Funkiton не сохраняет пароль и токены: они используются только для запроса и удаляются после ответа. Данные и пароль проходят через сервер Funkiton и передаются BilimClass для входа.</p>'+
+ '<label>Логин BilimClass</label><input id="bclogin" autocomplete="username" autocapitalize="none" maxlength="120" />'+
+ '<label>Пароль BilimClass</label><input id="bcpass" type="password" autocomplete="current-password" maxlength="200" />'+
+ '<label style="display:flex;gap:8px;align-items:flex-start;color:var(--tx);font-size:13px"><input id="bcconsent" type="checkbox" style="width:18px;height:18px;flex:none;margin:0">Я понимаю, что данные для входа будут переданы через сервер Funkiton в BilimClass. Это мой аккаунт, и я получил разрешение взрослого.</label>'+
+ '<div class="err" id="bcerr"></div><button class="btn p" id="bcgo">Подключить и загрузить данные</button></div></div>';
+ if(d){
+  out+='<div class="box"><h2>Аккаунт BilimClass</h2><div class="pad"><b>'+esc(profile.name||"Ученик")+'</b><div class="mu">'+esc(profile.school||"")+' · '+esc(profile.group||"")+'</div><div class="mu">Учебный год: '+esc(String(profile.eduYear||""))+'</div></div></div>';
+  var marks=Array.isArray(d.marks)?d.marks:[];
+  out+='<div class="box"><h2>Оценки ('+marks.length+')</h2>';
+  out+=marks.length?marks.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject||"Предмет")+'</b><div class="t">'+esc(x.date||"")+'</div></div><div class="r">'+
+   (x.regular_mark!=null?'<div>ФО: '+esc(String(x.regular_mark))+(x.regular_max!=null?'/'+esc(String(x.regular_max)):"")+'</div>':"")+
+   (x.sor_mark!=null?'<div>СОР: '+esc(String(x.sor_mark))+(x.sor_max!=null?'/'+esc(String(x.sor_max)):"")+'</div>':"")+
+   (x.soch_mark!=null?'<div>СОЧ: '+esc(String(x.soch_mark))+(x.soch_max!=null?'/'+esc(String(x.soch_max)):"")+'</div>':"")+
+   '</div></div>'}).join(""):'<div class="pad mu">Оценки за выбранный период не найдены.</div>';
+  out+='</div>';
+  var hw=[];(Array.isArray(d.schedule)?d.schedule:[]).forEach(function(day){(Array.isArray(day.subjects)?day.subjects:[]).forEach(function(x){if(x.homeworkBody)hw.push({date:day.dateFormat||day.date||"",subject:x.label||"Предмет",body:x.homeworkBody})})});
+  out+='<div class="box"><h2>Домашние задания ('+hw.length+')</h2>';
+  out+=hw.length?hw.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject)+'</b><div class="t">'+esc(x.date)+'</div><div>'+esc(x.body)+'</div></div></div>'}).join(""):'<div class="pad mu">В расписании за текущую неделю домашние задания не найдены.</div>';
+  out+='</div><div class="box"><h2>Расписание BilimClass</h2>';
+  out+=(Array.isArray(d.schedule)?d.schedule:[]).map(function(day){return '<div class="cat">'+esc(day.dateFormat||day.date_label||"")+'</div>'+((day.subjects||[]).map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.label||"Урок")+'</b><div class="t">'+esc(x.timeslot||"")+'</div>'+(x.homeworkBody?'<div>ДЗ: '+esc(x.homeworkBody)+'</div>':"")+'</div></div>'}).join("")||'<div class="pad mu">Нет уроков</div>')}).join("");
+  out+='</div>';
+ }
+ m.innerHTML=out;
+ $("#bbk").onclick=function(){go("more")};
+ $("#bcgo").onclick=function(){
+  var login=$("#bclogin").value.trim(),pass=$("#bcpass").value,consent=$("#bcconsent").checked,err=$("#bcerr"),btn=$("#bcgo");
+  if(!login||!pass){err.textContent="Введи логин и пароль.";return}
+  if(!consent){err.textContent="Сначала подтверди согласие и разрешение взрослого.";return}
+  btn.disabled=true;btn.textContent="Подключаем…";err.textContent="";
+  fetch("/api/bilimclass",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({login:login,password:pass})})
+   .then(function(r){return r.json().then(function(x){if(!r.ok){var e=new Error(x.error||"Не удалось подключиться");e.status=r.status;throw e}return x})})
+   .then(function(x){bilimData=x;$("#bcpass").value="";vBilim(u,m)})
+   .catch(function(e){$("#bcpass").value="";err.textContent=e.message||"Ошибка подключения"})
+   .then(function(){var b=$("#bcgo");if(b){b.disabled=false;b.textContent="Подключить и загрузить данные"}})
+ };
+}
 function vSet(u,m){var w=wts(u),th=ld("fc_theme","auto");
  m.innerHTML='<button class="btn" id="bk" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Вес в итоговой оценке, %</h2><div class="pad"><div class="row"><div><label style="margin-top:0">ФО</label><input id="w0" type="number" inputmode="numeric" min="0" max="100" value="'+w[0]+'" /></div><div><label style="margin-top:0">СОР</label><input id="w1" type="number" inputmode="numeric" min="0" max="100" value="'+w[1]+'" /></div><div><label style="margin-top:0">СОЧ</label><input id="w2" type="number" inputmode="numeric" min="0" max="100" value="'+w[2]+'" /></div></div><div class="mu" style="margin-top:8px">Если заполнены не все поля, считается по тем, что есть.</div><div class="err" id="we"></div><button class="btn p" id="ws">Сохранить</button></div></div>'+
  '<div class="box"><h2>Тема</h2><div class="pad"><select id="th"><option value="auto">Как в телефоне</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></div></div><div class="box"><h2>Резервная копия</h2><div class="pad"><div class="row"><button class="btn" id="ex">Скачать копию</button><button class="btn" id="im2">Восстановить</button></div><input type="file" id="imf2" accept=".json,application/json" hidden /><div class="mu" id="bs" style="margin-top:8px">В копии оценки, задания, заметки и аккаунт. Храните файл в безопасном месте.</div></div></div><div class="box"><h2>Данные</h2><div class="pad"><button class="btn" id="rg" style="width:100%;color:var(--rd)">Сбросить все оценки</button></div></div>';
