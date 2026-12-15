@@ -297,7 +297,7 @@ function vMe(u,m){var gr=Object.keys(LET).map(function(g){return "<option"+(+g==
 function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}
 function dayText(u,d){var di=(d.getDay()+6)%7;if(di>4)return "выходной";if(HOL[key(d)])return "выходной ("+HOL[key(d)]+")";var L=(TT[u.grade+u.letter]||[])[di]||[];return L.length?L.map(function(x){return x[0]+". "+subj(x[1])+" ("+TIMES[x[0]-1]+(x[2]?", "+room(x[2]):"")+")"}).join("; "):"уроков нет"}
 function vAi(u,m){m.className="ai";var K="fc_ai_"+u.login,h=ld(K,[]),busy=false;
- m.innerHTML='<div class="aih"><div class="aiav">AI</div><div style="flex:1"><b>Funkiton AI</b><div class="mu">OpenAI · Учёба и общие знания</div></div><button class="btn" id="nc">Новый чат</button></div><div class="chat" id="ct"></div><div class="chips" id="sg"></div><div class="inbar"><textarea id="q" rows="1" placeholder="Напишите вопрос…"></textarea><button id="sd" aria-label="Отправить">➤</button></div>';
+ m.innerHTML='<div class="aih"><div class="aiav">AI</div><div style="flex:1"><b>Funkiton AI</b><div class="mu">Бесплатный ИИ · Учёба и общие знания</div></div><button class="btn" id="nc">Новый чат</button></div><div class="chat" id="ct"></div><div class="chips" id="sg"></div><div class="inbar"><textarea id="q" rows="1" placeholder="Напишите вопрос…"></textarea><button id="sd" aria-label="Отправить">➤</button></div>';
  var ct=$("#ct"),q=$("#q");
  function down(){window.scrollTo(0,document.body.scrollHeight)}
  function add(c,t){var d=document.createElement("div");d.className="m "+c;if(c=="a")d.innerHTML=md(t);else d.textContent=t;ct.appendChild(d);return d}
