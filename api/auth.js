@@ -98,12 +98,16 @@ module.exports = async function handler(req, res) {
       const inv=await pool.query('SELECT * FROM fc_invites WHERE token_hash=$1 AND used_at IS NULL AND expires_at>NOW() FOR UPDATE',[tokenHash]);
       if (!inv.rowCount) return json(res,403,{error:'Нужно действующее приглашение администратора.'});
       const salt=crypto.randomBytes(16).toString('hex');
-      const result=await pool.query('BEGIN');
+      const client=await pool.connect();
       try {
-        const ins=await pool.query('INSERT INTO fc_accounts(login,display_name,role,salt,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id,login,display_name,role',[login,name,inv.rows[0].role,salt,hash(password,salt)]);
-        await pool.query('UPDATE fc_invites SET used_at=NOW() WHERE id=$1',[inv.rows[0].id]);
-        await pool.query('COMMIT'); setSession(res,ins.rows[0]); return json(res,201,{user:ins.rows[0]});
-      } catch(e) { await pool.query('ROLLBACK'); if(e.code==='23505')return json(res,409,{error:'Логин уже занят.'}); throw e; }
+        await client.query('BEGIN');
+        const locked=await client.query('SELECT * FROM fc_invites WHERE token_hash=$1 AND used_at IS NULL AND expires_at>NOW() FOR UPDATE',[tokenHash]);
+        if(!locked.rowCount) { await client.query('ROLLBACK'); return json(res,403,{error:'Приглашение уже использовано или истекло.'}); }
+        const ins=await client.query('INSERT INTO fc_accounts(login,display_name,role,salt,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id,login,display_name,role',[login,name,locked.rows[0].role,salt,hash(password,salt)]);
+        await client.query('UPDATE fc_invites SET used_at=NOW() WHERE id=$1',[locked.rows[0].id]);
+        await client.query('COMMIT'); setSession(res,ins.rows[0]); return json(res,201,{user:ins.rows[0]});
+      } catch(e) { await client.query('ROLLBACK'); if(e.code==='23505')return json(res,409,{error:'Логин уже занят.'}); throw e; }
+      finally { client.release(); }
     }
     if (action === 'login') {
       const login=String(body.login||'').trim().toLowerCase(), password=String(body.password||'');
@@ -118,7 +122,7 @@ module.exports = async function handler(req, res) {
       if(!user || user.role!=='admin') return json(res,403,{error:'Только администратор может приглашать.'});
       const role=body.role==='teacher'?'teacher':'student';
       const token=crypto.randomBytes(24).toString('base64url');
-      await pool.query('INSERT INTO fc_invites(token_hash,role,created_by,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL \'7 days\')',[crypto.createHash('sha256').update(token).digest('hex'),role,user.id]);
+      await pool.query(\"INSERT INTO fc_invites(token_hash,role,created_by,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '7 days')\",[crypto.createHash('sha256').update(token).digest('hex'),role,user.id]);
       return json(res,200,{invite:token,role,expiresInDays:7});
     }
     return json(res,400,{error:'Неизвестное действие.'});
