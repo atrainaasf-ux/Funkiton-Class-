@@ -48,10 +48,13 @@ module.exports = async function handler(req, res) {
 
     // Password is forwarded only to BilimClass for authentication.
     // Never log request bodies, credentials, or returned access tokens.
+    // BilimClass login requires the current academic year (school year starts in September).
+    const now = new Date();
+    const eduYear = now.getUTCMonth() >= 8 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
     const auth = await request(base + '/api/v2/os/login', {
       method: 'POST',
       headers: common,
-      body: JSON.stringify({ login, password })
+      body: JSON.stringify({ login, password, eduYear })
     });
     const info = auth.user_info || {};
     if (!auth.access_token || !info.school_id || !info.group?.id) {
@@ -95,7 +98,8 @@ module.exports = async function handler(req, res) {
         schoolId: String(info.school_id),
         eduYear: String(activeYear),
         periodType: 'quarter',
-        period: String(periodNo)
+        period: String(periodNo),
+        groupId: String(info.group.id)
       });
       const subjectsData = await request(base + '/api/v4/os/clientoffice/diary/subjects?' + subjectsParams, { headers: tokenHeaders }).catch(() => ({ data: [] }));
       const subjectBySchedule = {};
