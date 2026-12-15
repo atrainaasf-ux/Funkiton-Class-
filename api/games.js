@@ -1,73 +1,33 @@
 const { Pool } = require('pg');
-
 const pool = globalThis.__funkitonGamesPool || (globalThis.__funkitonGamesPool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-  max: 3,
-  idleTimeoutMillis: 10000,
-  connectionTimeoutMillis: 8000
+ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 3,
+ idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000
 }));
-
-const games = new Set(['math','ttt','c4','sea','chess','memory','2048','snake','mines','rps','react']);
-const limits = globalThis.__funkitonGameRate || (globalThis.__funkitonGameRate = new Map());
-
-function json(res, status, body) {
-  res.status(status);
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  return res.send(JSON.stringify(body));
-}
-
-module.exports = async function handler(req, res) {
-  if (!process.env.DATABASE_URL) return json(res, 503, { error: 'База данных не настроена.' });
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS fc_game_ratings (
-        game_key VARCHAR(20) NOT NULL,
-        visitor_id VARCHAR(80) NOT NULL,
-        stars SMALLINT NOT NULL CHECK (stars BETWEEN 1 AND 5),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        PRIMARY KEY (game_key, visitor_id)
-      )
-    `);
-
-    if (req.method === 'GET') {
-      const game = String(req.query.game || '');
-      const visitor = String(req.query.visitor || '');
-      if (!games.has(game)) return json(res, 400, { error: 'Неизвестная игра.' });
-      const result = await pool.query(
-        'SELECT COUNT(*)::int AS count, COALESCE(AVG(stars),0)::float AS average, MAX(stars) FILTER (WHERE visitor_id=$2) AS mine FROM fc_game_ratings WHERE game_key=$1',
-        [game, visitor]
-      );
-      return json(res, 200, result.rows[0] || { count: 0, average: 0, mine: null });
-    }
-
-    if (req.method === 'POST') {
-      const game = String(req.body?.game || '');
-      const visitor = String(req.body?.visitor || '');
-      const stars = Number(req.body?.stars);
-      if (!games.has(game) || !/^[a-zA-Z0-9-]{8,80}$/.test(visitor) || !Number.isInteger(stars) || stars < 1 || stars > 5) {
-        return json(res, 400, { error: 'Проверь игру и оценку.' });
-      }
-      const ip = String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
-      const now = Date.now();
-      const prev = limits.get(ip);
-      if (prev && prev.until > now && prev.count >= 30) return json(res, 429, { error: 'Слишком много оценок. Попробуй позже.' });
-      if (!prev || prev.until <= now) limits.set(ip, { count: 1, until: now + 60000 });
-      else prev.count++;
-      if (limits.size > 3000) limits.clear();
-
-      await pool.query(
-        'INSERT INTO fc_game_ratings(game_key,visitor_id,stars) VALUES($1,$2,$3) ON CONFLICT(game_key,visitor_id) DO UPDATE SET stars=EXCLUDED.stars, updated_at=NOW()',
-        [game, visitor, stars]
-      );
-      return json(res, 200, { saved: true });
-    }
-
-    res.setHeader('Allow', 'GET, POST');
-    return json(res, 405, { error: 'Method not allowed.' });
-  } catch (error) {
-    console.error('Funkiton game ratings error:', error.message);
-    return json(res, 500, { error: 'Не удалось обработать рейтинг.' });
+const allowed = new Set(['math','ttt','c4','sea','chess','memory','2048','snake','mines','rps','react']);
+const labels = {math:'Быстрый счёт',ttt:'Крестики-нолики',c4:'Четыре в ряд',sea:'Морской бой',chess:'Шахматы',memory:'Найди пары','2048':'2048',snake:'Змейка',mines:'Сапёр',rps:'Камень, ножницы, бумага',react:'Проверка реакции'};
+function send(res,status,data){res.status(status);res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');return res.send(JSON.stringify(data))}
+module.exports=async function(req,res){
+ if(!process.env.DATABASE_URL)return send(res,503,{error:'База данных не настроена.'});
+ try{
+  await pool.query(`CREATE TABLE IF NOT EXISTS fc_game_scores (
+   login VARCHAR(80) NOT NULL, game_key VARCHAR(20) NOT NULL, player_name VARCHAR(80) NOT NULL,
+   class_name VARCHAR(20) NOT NULL DEFAULT '', score INTEGER NOT NULL CHECK(score>=0),
+   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(login,game_key))`);
+  if(req.method==='GET'&&req.query.action==='leaderboard'){
+   const q=await pool.query(`SELECT login,player_name AS name,class_name,game_key,score,updated_at
+    FROM fc_game_scores ORDER BY score DESC, updated_at ASC LIMIT 30`);
+   return send(res,200,{rows:q.rows.map(x=>({...x,game_name:labels[x.game_key]||x.game_key}))});
   }
+  if(req.method==='POST'&&req.body?.action==='score'){
+   const login=String(req.body.login||'').trim(),name=String(req.body.name||'Игрок').trim().slice(0,80);
+   const cls=String(req.body.class_name||'').trim().slice(0,20),game=String(req.body.game||''),score=Number(req.body.score);
+   if(!/^[a-zA-Z0-9_.-]{2,80}$/.test(login)||!allowed.has(game)||!Number.isSafeInteger(score)||score<1||score>1000000)return send(res,400,{error:'Некорректный результат.'});
+   await pool.query(`INSERT INTO fc_game_scores(login,game_key,player_name,class_name,score)
+    VALUES($1,$2,$3,$4,$5) ON CONFLICT(login,game_key) DO UPDATE SET
+    player_name=EXCLUDED.player_name,class_name=EXCLUDED.class_name,
+    score=GREATEST(fc_game_scores.score,EXCLUDED.score),updated_at=NOW()`,[login,game,name,cls,score]);
+   return send(res,200,{saved:true});
+  }
+  res.setHeader('Allow','GET, POST');return send(res,405,{error:'Method not allowed.'});
+ }catch(e){console.error('Funkiton games API:',e.message);return send(res,500,{error:'Ошибка таблицы лидеров.'})}
 };
