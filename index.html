@@ -232,13 +232,13 @@ function vTrain(u,m){var sl=subjList(u).filter(function(x){return x!="Друго
 }
 /* чат класса */
 function vChat(u,m){var C=LCLS(u);m.className="ai";
- m.innerHTML=BK+'<div class="box"><h2>Чат класса '+esc(C)+'</h2><div id="cl"><div class="pad mu">Загрузка…</div></div></div><div class="inbar"><textarea id="cq" rows="1" placeholder="Сообщение классу…"></textarea><button id="cs" aria-label="Отправить">➤</button></div>';bk();
- var cl=$("#cl"),cq=$("#cq");function off(t){cl.innerHTML='<div class="pad mu">'+t+"</div>";cq.disabled=true;$("#cs").disabled=true}
- cap("db").then(function(db){if(!db)return off("Чат работает только в версии по ссылке на claude.ai и только для приглашённых участников.");
-  unsubs.push(db.collection("chat").where("c","==",C).limit(100).onSnapshot(function(s){var a=s.docs.map(function(d){return d.data()}).filter(function(x){return x&&x.t}).sort(function(x,y){return x.ts-y.ts});cl.innerHTML="";if(!a.length)cl.innerHTML='<div class="pad mu">Сообщений пока нет</div>';
-   a.forEach(function(x){var r=EL("div","ls"),b=EL("div");b.style.minWidth="0";var t=EL("div",null,String(x.t));t.style.wordBreak="break-word";if(x.pin){r.style.background="var(--soft)";t.style.fontWeight="700"}b.appendChild(EL("div","t",String(x.n||"Ученик")+" · "+ago(+x.ts||0)));b.appendChild(t);r.appendChild(b);cl.appendChild(r)});window.scrollTo(0,document.body.scrollHeight)},function(){off("Не удалось загрузить сообщения.")}));
-  function send(){var v=cq.value.trim();if(!v)return;cq.value="";db.collection("chat").add({c:C,n:u.name,t:v.slice(0,300),ts:Date.now()}).catch(function(){off("Нет прав писать в чат.")})}
-  $("#cs").onclick=send;cq.onkeydown=function(e){if(e.key=="Enter"&&!e.shiftKey&&!/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)){e.preventDefault();send()}}})}
+ m.innerHTML=BK+'<div class="box"><h2>Чат класса '+esc(C)+'</h2><div id="cl"><div class="pad mu">Загрузка…</div></div></div><div class="inbar"><textarea id="cq" rows="1" maxlength="300" placeholder="Сообщение классу…"></textarea><button id="cs" aria-label="Отправить">➤</button></div>';bk();
+ var cl=$("#cl"),cq=$("#cq"),busy=false;
+ function refresh(){fetch("/api/classroom?action=chat-list&class="+encodeURIComponent(C),{credentials:"same-origin"}).then(function(r){if(!r.ok)throw Error("Не удалось загрузить чат");return r.json()}).then(function(d){if(!$("#cl"))return;var a=d.messages||[];cl.innerHTML="";if(!a.length)cl.innerHTML='<div class="pad mu">Сообщений пока нет</div>';a.forEach(function(x){var r=EL("div","ls"),b=EL("div");b.style.minWidth="0";var t=EL("div",null,String(x.message||""));t.style.wordBreak="break-word";b.appendChild(EL("div","t",String(x.display_name||"Ученик")+" · "+ago(new Date(x.created_at).getTime()||0)));b.appendChild(t);r.appendChild(b);cl.appendChild(r)})}).catch(function(){if(cl&&!cl.innerHTML.trim())cl.innerHTML='<div class="pad mu">Не удалось загрузить чат. Попробуй обновить.</div>'})}
+ function send(){var v=cq.value.trim();if(!v||busy)return;busy=true;$("#cs").disabled=true;fetch("/api/classroom",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({action:"chat-send",class:C,name:u.name||u.login||"Ученик",message:v})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(d.error||"Не удалось отправить") ;return d})}).then(function(){cq.value="";refresh()}).catch(function(e){off(e.message)}).finally(function(){busy=false;if($("#cs"))$("#cs").disabled=false})}
+ function off(t){cl.innerHTML='<div class="pad mu">'+esc(t)+"</div>"}
+ $("#cs").onclick=send;cq.onkeydown=function(e){if(e.key=="Enter"&&!e.shiftKey&&!/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)){e.preventDefault();send()}};
+ refresh();var timer=setInterval(refresh,5000);unsubs.push(function(){clearInterval(timer)})}
 /* панель учителя */
 function vTch(u,m){
  var token="",roleUser=null;
