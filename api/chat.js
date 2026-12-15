@@ -62,7 +62,8 @@ module.exports = async function handler(req, res) {
       }
       if (status.is_possible === false) {
         return json(res, 503, { error: 'Сейчас нет свободной модели для этого запроса. Попробуй позже.' });
-      }\n      if (status.faulted) {
+      }
+      if (status.faulted) {
         return json(res, 502, { error: status.fault_reason || 'Бесплатная модель не смогла создать тест.' });
       }
       if (status.done) {
