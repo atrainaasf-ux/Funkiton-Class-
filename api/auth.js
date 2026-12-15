@@ -83,12 +83,18 @@ module.exports = async function handler(req, res) {
       const setupKey = String(body.setupKey || '');
       if (login !== 'funkiton_original' || !process.env.ADMIN_SETUP_TOKEN || !safeEqual(setupKey, process.env.ADMIN_SETUP_TOKEN)) return json(res,403,{error:'Неверный ключ первоначальной настройки.'});
       if (password.length < 12 || password.length > 200) return json(res,400,{error:'Пароль должен содержать от 12 до 200 символов.'});
-      const exists = await pool.query("SELECT id FROM fc_accounts WHERE role='admin' LIMIT 1");
-      if (exists.rowCount) return json(res,409,{error:'Главный администратор уже создан.'});
       const salt = crypto.randomBytes(16).toString('hex');
-      const result = await pool.query("INSERT INTO fc_accounts(login,display_name,role,salt,password_hash) VALUES($1,$2,'admin',$3,$4) RETURNING id,login,display_name,role",[login,'Funkiton Original',salt,hash(password,salt)]);
+      const exists = await pool.query("SELECT id FROM fc_accounts WHERE role='admin' LIMIT 1");
+      let result;
+      if (exists.rowCount) {
+        result = await pool.query("UPDATE fc_accounts SET login=$1, display_name=$2, salt=$3, password_hash=$4 WHERE id=$5 RETURNING id,login,display_name,role",
+          [login,'Funkiton Original',salt,hash(password,salt),exists.rows[0].id]);
+      } else {
+        result = await pool.query("INSERT INTO fc_accounts(login,display_name,role,salt,password_hash) VALUES($1,$2,'admin',$3,$4) RETURNING id,login,display_name,role",
+          [login,'Funkiton Original',salt,hash(password,salt)]);
+      }
       setSession(res,result.rows[0]);
-      return json(res,200,{user:result.rows[0]});
+      return json(res,200,{user:result.rows[0],passwordReset:!!exists.rowCount});
     }
     if (action === 'register') {
       const login=String(body.login||'').trim().toLowerCase(), password=String(body.password||''), name=String(body.name||'').trim();
