@@ -14,9 +14,10 @@ module.exports=async function(req,res){
    class_name VARCHAR(20) NOT NULL DEFAULT '', score INTEGER NOT NULL CHECK(score>=0),
    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(login,game_key))`);
   if(req.method==='GET'&&req.query.action==='leaderboard'){
-   const q=await pool.query(`SELECT login,player_name AS name,class_name,game_key,score,updated_at
-    FROM fc_game_scores ORDER BY score DESC, updated_at ASC LIMIT 30`);
-   return send(res,200,{rows:q.rows.map(x=>({...x,game_name:labels[x.game_key]||x.game_key}))});
+   const q=await pool.query(`SELECT login,MAX(player_name) AS name,MAX(class_name) AS class_name,
+    SUM(score)::int AS score,COUNT(*)::int AS games_played,MAX(updated_at) AS updated_at
+    FROM fc_game_scores GROUP BY login ORDER BY SUM(score) DESC,MAX(updated_at) ASC LIMIT 30`);
+   return send(res,200,{rows:q.rows});
   }
   if(req.method==='POST'&&req.body?.action==='score'){
    const login=String(req.body.login||'').trim(),name=String(req.body.name||'Игрок').trim().slice(0,80);
