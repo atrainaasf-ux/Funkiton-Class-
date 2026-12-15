@@ -1,9 +1,7 @@
 // Funkiton AI — Vercel Serverless Function
-// Provider: OpenRouter free-model router.
-// Required Vercel environment variable: OPENROUTER_API_KEY
+// Provider: Pollinations Classic API — free, no signup or API key; rate-limited.
 const crypto = require('node:crypto');
 
-const MODEL = process.env.OPENROUTER_MODEL || 'openrouter/free';
 const MAX_OUTPUT_TOKENS = 700;
 const PER_MINUTE_PER_LOGIN = 4;
 const DAILY_PER_LOGIN = 25;
@@ -43,10 +41,6 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return json(res, 405, { error: 'Method not allowed' });
-  }
-
-  if (!process.env.OPENROUTER_API_KEY) {
-    return json(res, 503, { error: 'Funkiton AI ещё не подключён: нужен ключ бесплатного API-провайдера.' });
   }
 
   const body = req.body || {};
@@ -100,16 +94,12 @@ module.exports = async function handler(req, res) {
   ].join('\n');
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const response = await fetch('https://text.pollinations.ai/openai', {
       method: 'POST',
       headers: {
-        Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://funkitonclass.vercel.app',
-        'X-Title': 'Funkiton Class'
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: MODEL,
         messages: [{ role: 'system', content: system }, ...clean],
         max_tokens: MAX_OUTPUT_TOKENS,
         temperature: 0.6
@@ -118,8 +108,11 @@ module.exports = async function handler(req, res) {
 
     const data = await response.json();
     if (!response.ok) {
-      console.error('OpenRouter API error:', response.status, data.error?.code || data.error?.message || 'unknown');
-      return json(res, 502, { error: 'Бесплатная AI-модель сейчас недоступна или достигнут лимит. Попробуй позже.' });
+      console.error('Pollinations API error:', response.status, data.error?.message || 'unknown');
+      if (response.status === 402 || response.status === 429) {
+        return json(res, 429, { error: 'Бесплатный ИИ сейчас занят или достигнут лимит. Подожди немного и попробуй снова.' });
+      }
+      return json(res, 502, { error: 'Бесплатная AI-модель сейчас недоступна. Попробуй позже.' });
     }
 
     const answer = data.choices?.[0]?.message?.content;
