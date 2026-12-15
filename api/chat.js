@@ -60,7 +60,7 @@ module.exports = async function handler(req, res) {
       if (!statusResponse.ok || !status) {
         return json(res, 502, { error: 'Не удалось проверить готовность теста. Попробуй ещё раз.' });
       }
-      if (status.faulted) {
+      if (status.is_possible === false) {\n        return json(res, 503, { error: 'Сейчас нет свободной модели для этого запроса. Попробуй позже.' });\n      }\n      if (status.faulted) {
         return json(res, 502, { error: status.fault_reason || 'Бесплатная модель не смогла создать тест.' });
       }
       if (status.done) {
@@ -127,28 +127,36 @@ module.exports = async function handler(req, res) {
 
   try {
     if (body.action === 'practice-start' || body.action === 'chat-start') {
-      const catalogResponse = await fetch('https://oai.aihorde.net/v1/models', {
-        headers: { 'Authorization': 'Bearer 0000000000' },
+      const catalogResponse = await fetch('https://aihorde.net/api/v2/status/models?type=text&chat=true', {
+        headers: { 'apikey': '0000000000', 'Client-Agent': 'Funkiton-Class:1.0' },
         signal: AbortSignal.timeout(8_000)
       });
-      if (!catalogResponse.ok) return json(res, 503, { error: 'Бесплатный ИИ сейчас недоступен. Попробуй позже.' });
+      if (!catalogResponse.ok) {
+        console.error('AI Horde model catalog error:', catalogResponse.status);
+        return json(res, 503, { error: 'Бесплатный ИИ сейчас недоступен. Попробуй позже.' });
+      }
       const catalog = await catalogResponse.json();
-      const candidates = (Array.isArray(catalog.data) ? catalog.data : [])
-        .filter(model => typeof model.id === 'string' &&
-          /^(Qwen\\/|koboldcpp\\/(Qwen|Gemma|Llama|Apertus|LFM))/i.test(model.id) &&
-          !/heretic|uncensored|abliterated/i.test(model.id) &&
-          (model.context_length || 0) >= 8192 &&
-          (model.top_provider?.max_completion_tokens || 0) >= 700 &&
-          (model.x_horde?.workers || 0) > 0)
-        .sort((a, b) => (b.x_horde?.workers || 0) - (a.x_horde?.workers || 0) ||
-          (a.x_horde?.queued || 0) - (b.x_horde?.queued || 0));
-      if (!candidates.length) return json(res, 503, { error: 'Сейчас нет свободных ИИ-моделей. Попробуй позже.' });
+      const candidates = (Array.isArray(catalog) ? catalog : [])
+        .filter(model =>
+          typeof model.name === 'string' &&
+          !/heretic|uncensored|abliterated/i.test(model.name) &&
+          (model.chat?.workers || 0) > 0 &&
+          (model.chat?.max_context_length || 0) >= 8192 &&
+          (model.chat?.max_length || 0) >= 700
+        )
+        .sort((a, b) =>
+          (b.chat?.workers || 0) - (a.chat?.workers || 0) ||
+          (a.queued || 0) - (b.queued || 0)
+        );
+      if (!candidates.length) {
+        return json(res, 503, { error: 'Сейчас нет свободных совместимых ИИ-моделей. Попробуй позже.' });
+      }
       const submitResponse = await fetch('https://aihorde.net/api/v2/generate/chat/async', {
         method: 'POST',
         headers: { 'apikey': '0000000000', 'Client-Agent': 'Funkiton-Class:1.0', 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(8_000),
         body: JSON.stringify({
-          model: candidates[0].id,
+          model: candidates[0].name,
           messages: [{ role: 'system', content: system }, ...clean],
           max_tokens: 700,
           temperature: 0.6,
