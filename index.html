@@ -119,6 +119,9 @@ function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var users=ld("fc_users",{}),cur=ld("fc_cur",null),mem={};
 function sha(t){if(!window.crypto||!crypto.subtle)return Promise.resolve("p:"+t);return crypto.subtle.digest("SHA-256",new TextEncoder().encode("fc|"+t)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
 function genPw(){var a="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789",o="",r=new Uint32Array(10);if(window.crypto)crypto.getRandomValues(r);else for(var i=0;i<10;i++)r[i]=Math.random()*4e9;for(var j=0;j<10;j++)o+=a[r[j]%a.length];return o.slice(0,5)+"-"+o.slice(5)}
+function syncLocalAccount(u){
+ try{fetch("/api/auth",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sync-local-accounts",accounts:[{login:u.login,name:u.name,grade:u.grade,letter:u.letter}]})}).catch(function(){})}catch(e){}
+}
 
 /* ---- вход ---- */
 function auth(tab){tab=tab||"reg";
@@ -130,8 +133,8 @@ function auth(tab){tab=tab||"reg";
  if(tab=="reg"){var g=$("#gr"),l=$("#lt");var f=function(){l.innerHTML=LET[g.value].split("").map(function(x){return "<option>"+x+"</option>"}).join("")};g.onchange=f;f();
   $("#go").onclick=function(){var n=$("#nm").value.trim(),lg=$("#lg").value.trim().toLowerCase(),er=$("#er");
    if(!n)return er.textContent="Введите имя";if(!/^[a-z0-9_]{3,20}$/.test(lg))return er.textContent="Логин: 3–20 символов, латиница, цифры или _";if(users[lg])return er.textContent="Логин уже занят";
-   var pw=genPw(),u={name:n,grade:+g.value,letter:l.value,login:lg};sha(lg+"|"+pw).then(function(h){u.h=h;users[lg]=u;sv("fc_users",users);cur=lg;sv("fc_cur",lg);showPw(pw)})}}
- else $("#go").onclick=function(){var lg=$("#lg").value.trim().toLowerCase(),er=$("#er"),u=users[lg];if(!u)return er.textContent="Аккаунт не найден";sha(lg+"|"+$("#pw").value.trim()).then(function(h){if(h!==u.h)return er.textContent="Неверный пароль";cur=lg;sv("fc_cur",lg);go("home")})}}
+   var pw=genPw(),u={name:n,grade:+g.value,letter:l.value,login:lg};sha(lg+"|"+pw).then(function(h){u.h=h;users[lg]=u;sv("fc_users",users);cur=lg;sv("fc_cur",lg);syncLocalAccount(u);showPw(pw)})}}
+ else $("#go").onclick=function(){var lg=$("#lg").value.trim().toLowerCase(),er=$("#er"),u=users[lg];if(!u)return er.textContent="Аккаунт не найден";sha(lg+"|"+$("#pw").value.trim()).then(function(h){if(h!==u.h)return er.textContent="Неверный пароль";cur=lg;sv("fc_cur",lg);syncLocalAccount(u);go("home")})}}
 function showPw(pw){app.innerHTML='<div class="top"><b>Аккаунт создан</b></div><main><div class="box pad"><div class="mu" style="margin-bottom:8px">Ваш пароль:</div><div class="pw">'+esc(pw)+'</div><p class="mu">Сохраните его сейчас. Позже пароль посмотреть нельзя.</p><button class="btn" id="cp" style="width:100%">Скопировать</button><button class="btn p" id="ok">Продолжить</button></div></main>';
  $("#cp").onclick=function(){try{navigator.clipboard.writeText(pw).then(function(){$("#cp").textContent="Скопировано"},function(){})}catch(e){}};$("#ok").onclick=function(){go("home")}}
 
