@@ -503,7 +503,15 @@ function vBilim(u,m){
   if(!login||!pass){err.textContent="Введи логин и пароль.";return}
   if(!consent){err.textContent="Сначала подтверди согласие и разрешение взрослого.";return}
   btn.disabled=true;btn.textContent="Подключаем…";err.textContent="";
-  fetch("/api/bilimclass",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({login:login,password:pass})})
+  var deviceId="";
+  try{
+   var deviceKey="fc_bilim_device_"+login.toLowerCase();
+   deviceId=localStorage.getItem(deviceKey)||"";
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId)){
+    deviceId=crypto.randomUUID();localStorage.setItem(deviceKey,deviceId);
+   }
+  }catch(_){}
+  fetch("/api/bilimclass",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({login:login,password:pass,deviceId:deviceId})})
    .then(function(r){return r.json().then(function(x){if(!r.ok){var e=new Error(x.error||"Не удалось подключиться");e.status=r.status;throw e}return x})})
    .then(function(x){bilimData=x;$("#bcpass").value="";vBilim(u,m)})
    .catch(function(e){$("#bcpass").value="";err.textContent=e.message||"Ошибка подключения"})
