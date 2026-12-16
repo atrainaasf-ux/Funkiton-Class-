@@ -81,6 +81,20 @@ nav button{font-size:11px}
 .fg-info{padding:10px}.fg-info b{display:block;font-size:13px;overflow-wrap:anywhere}.fg-info .mu{font-size:11px;margin-top:3px}.fg-action{width:100%;padding:8px 5px;margin-top:9px;font-size:12px}.fg-message{background:var(--grs);color:var(--gr);padding:10px 12px;border-radius:8px;margin-bottom:10px;font-size:13px}
 @media(max-width:360px){.fg-art{height:132px}.fg-tabs .btn{font-size:11px}}
 
+
+.quest-head{display:flex;align-items:center;justify-content:space-between;padding:13px 14px 10px;background:linear-gradient(120deg,#17213c,#303d69);color:#fff}
+.quest-head h2{margin:3px 0 2px;font-size:19px;border:0;padding:0;background:none;color:#fff}
+.quest-kicker{font-size:10px;letter-spacing:.12em;color:#b8c9ff;font-weight:700}
+.quest-head .mu{color:#c3cce0}
+.quest-stars{background:#ffffff1c;border:1px solid #ffffff40;border-radius:99px;padding:8px 12px;color:#ffe28a;font-weight:800;white-space:nowrap}
+.quest-progress{height:5px;background:var(--alt);overflow:hidden}
+.quest-progress span{display:block;height:100%;background:linear-gradient(90deg,#f7c84b,#f29b38);border-radius:5px}
+.quest-row{display:flex;gap:10px;align-items:center;padding:12px;border-bottom:1px solid var(--bd);background:var(--sf)}
+.quest-row.completed{background:var(--alt);opacity:.78}
+.quest-row .ck{width:22px;height:22px;flex:none;accent-color:#d99c27}
+.quest-name{font-weight:650;overflow-wrap:anywhere}
+.quest-reward{font-size:11px;color:#bd8420;font-weight:700;margin-top:4px}
+
 </style>
 </head>
 <body>
@@ -525,19 +539,19 @@ function vGifts(u,m){
  var invKey="fc_gift_inv_"+u.login,coinKey="fc_gift_coins_"+u.login;
  var inv=ld(invKey,[]),coins=ld(coinKey,null),market=ld("fc_gift_market",[]),serial=ld("fc_gift_serial",0);
  if(coins===null){coins=250;sv(coinKey,coins)}
- function save(){sv(invKey,inv);sv(coinKey,coins);sv("fc_gift_market",market);sv("fc_gift_serial",serial)}
+ function save(){sv(invKey,inv);sv(coinKey,coins);sv(starKey,stars);sv("fc_gift_market",market);sv("fc_gift_serial",serial)}
  function card(g,owned){
-  return '<div class="fg-card"><div class="fg-art" style="background:'+g.bg+'">'+giftArt(g.id)+'<small>'+esc(g.rarity)+'</small></div><div class="fg-info"><b>'+esc(g.name)+'</b><div class="mu">'+(owned?'№ '+g.serial:'Цена: '+g.price+' FC')+'</div>'+(owned?'<button class="btn fg-action" data-list="'+g.uid+'">Выставить</button>':'<button class="btn fg-action" data-buy="'+g.id+'">Получить</button>')+'</div></div>';
+  return '<div class="fg-card"><div class="fg-art" style="background:'+g.bg+'">'+giftArt(g.id)+'<small>'+esc(g.rarity)+'</small></div><div class="fg-info"><b>'+esc(g.name)+'</b><div class="mu">'+(owned?'№ '+g.serial:'Цена: '+g.price+' ★')+'</div>'+(owned?'<button class="btn fg-action" data-list="'+g.uid+'">Выставить</button>':'<button class="btn fg-action" data-buy="'+g.id+'">Получить</button>')+'</div></div>';
  }
  function draw(tab,msg){
-  inv=ld(invKey,[]);coins=ld(coinKey,0);market=ld("fc_gift_market",[]);
+  inv=ld(invKey,[]);coins=ld(coinKey,0);stars=ld(starKey,0);market=ld("fc_gift_market",[]);
   var mine=inv.filter(function(x){return x.owner===u.login});
   var html='<button class="btn" id="gbk" style="margin-bottom:10px">← Ещё</button>'+
-   '<div class="fg-hero"><div><div class="mu" style="color:#e1dcff">FUNKITON DIGITAL COLLECTIBLES</div><h2>Funkiton Gifts</h2><div class="fg-balance">◆ '+coins+' FC</div></div><div class="fg-logo">✦</div></div>'+
+   '<div class="fg-hero"><div><div class="mu" style="color:#e1dcff">FUNKITON DIGITAL COLLECTIBLES</div><h2>Funkiton Gifts</h2><div class="fg-balance">★ '+stars+' звёзд</div><div class="mu" style="color:#e1dcff;margin-top:5px">◆ '+coins+' FC · маркет</div></div><div class="fg-logo">✦</div></div>'+
    '<div class="tabs fg-tabs"><button class="btn '+(tab==="shop"?"on":"")+'" data-tab="shop">Подарки</button><button class="btn '+(tab==="collection"?"on":"")+'" data-tab="collection">Коллекция · '+mine.length+'</button><button class="btn '+(tab==="market"?"on":"")+'" data-tab="market">Маркет</button></div>'+
    (msg?'<div class="fg-message">'+esc(msg)+'</div>':'');
   if(tab==="shop"){
-   html+='<div class="mu" style="margin:0 0 10px">Покупай виртуальные подарки за FC и собирай коллекцию. FC не имеют денежной стоимости.</div><div class="fg-grid">'+catalog.map(function(g){return card(g,false)}).join("")+'</div>';
+   html+='<div class="mu" style="margin:0 0 10px">Выполняй квесты, собирай ★ и обменивай звёзды на виртуальные подарки. FC используются только на маркете.</div><div class="fg-grid">'+catalog.map(function(g){return card(g,false)}).join("")+'</div>';
   }else if(tab==="collection"){
    html+='<div class="mu" style="margin-bottom:10px">Твои экземпляры с уникальными серийными номерами.</div>';
    html+=mine.length?'<div class="fg-grid">'+mine.map(function(x){var g=catalog.find(function(c){return c.id===x.type})||catalog[0];return card(Object.assign({},g,{serial:x.serial,uid:x.uid}),true)}).join("")+'</div>':'<div class="box pad mu">Коллекция пока пустая. Загляни в раздел «Подарки».</div>';
@@ -550,7 +564,7 @@ function vGifts(u,m){
   m.innerHTML=html;
   $("#gbk").onclick=function(){go("more")};
   m.querySelectorAll("[data-tab]").forEach(function(b){b.onclick=function(){draw(b.dataset.tab)}});
-  m.querySelectorAll("[data-buy]").forEach(function(b){b.onclick=function(){var g=catalog.find(function(x){return x.id===b.dataset.buy});if(!g||coins<g.price){draw(tab,"Недостаточно FC. Выбери подарок дешевле.");return}coins-=g.price;serial++;inv.push({uid:"fg"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:g.id,serial:serial,owner:u.login,created:Date.now()});save();draw(tab,"Подарок добавлен в коллекцию!") }});
+  m.querySelectorAll("[data-buy]").forEach(function(b){b.onclick=function(){var g=catalog.find(function(x){return x.id===b.dataset.buy});if(!g||stars<g.price){draw(tab,"Недостаточно звёзд. Выполняй квесты, чтобы накопить ещё.");return}stars-=g.price;serial++;inv.push({uid:"fg"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:g.id,serial:serial,owner:u.login,created:Date.now()});save();draw(tab,"Подарок добавлен в коллекцию!") }});
   m.querySelectorAll("[data-list]").forEach(function(b){b.onclick=function(){var x=inv.find(function(z){return z.uid===b.dataset.list&&z.owner===u.login});if(!x)return;var price=prompt("Цена в FC (от 1 до 5000):",""+(catalog.find(function(g){return g.id===x.type}).price));if(price===null)return;price=Number(price);if(!Number.isInteger(price)||price<1||price>5000){draw("collection","Укажи целое число от 1 до 5000 FC.");return}var g=catalog.find(function(z){return z.id===x.type});market.push({uid:x.uid,type:x.type,serial:x.serial,seller:u.login,sellerName:u.name,price:price,status:"listed"});inv=inv.filter(function(z){return z.uid!==x.uid});save();draw("collection","Лот выставлен на внутренний маркет.")}});
   m.querySelectorAll("[data-marketbuy]").forEach(function(b){b.onclick=function(){var x=market.find(function(z){return z.uid===b.dataset.marketbuy&&z.status==="listed"});if(!x||x.seller===u.login)return;if(coins<x.price){draw("market","Недостаточно FC для покупки.");return}coins-=x.price;sv(coinKey,coins);var sellerCoins=ld("fc_gift_coins_"+x.seller,0);sv("fc_gift_coins_"+x.seller,sellerCoins+x.price);inv.push({uid:x.uid,type:x.type,serial:x.serial,owner:u.login,created:Date.now()});x.status="sold";save();draw("market","Покупка успешна. Подарок теперь в твоей коллекции.")}});
   var sb=$("#gift-send-btn");if(sb)sb.onclick=function(){var to=$("#gift-to").value.trim().toLowerCase(),uid=$("#gift-send").value,recipient=users[to],x=inv.find(function(z){return z.uid===uid&&z.owner===u.login});if(!recipient){$("#gift-send-msg").textContent="Такой локальный аккаунт не найден на этом устройстве.";return}if(to===u.login){$("#gift-send-msg").textContent="Нельзя отправить подарок самому себе.";return}if(!x){$("#gift-send-msg").textContent="Выбери подарок.";return}var recipientInv=ld("fc_gift_inv_"+to,[]);recipientInv.push({uid:x.uid,type:x.type,serial:x.serial,owner:to,created:Date.now()});inv=inv.filter(function(z){return z.uid!==x.uid});sv("fc_gift_inv_"+to,recipientInv);save();draw("collection","Подарок отправлен аккаунту "+to+".")};
@@ -612,16 +626,19 @@ function dd(s){var p=s.split("-");return new Date(+p[0],p[1]-1,+p[2])}
 function fmtD(s){var p=s.split("-");return +p[2]+" "+MON[p[1]-1].slice(0,3)}
 function subjList(u){var o=[];(TT[u.grade+u.letter]||[]).forEach(function(D){D.forEach(function(x){var n=subj(x[1]);if(n!="Классный час"&&o.indexOf(n)<0)o.push(n)})});o.sort();o.push("Другое");return o}
 function nextLesson(u,s){var L=TT[u.grade+u.letter]||[];for(var i=1;i<=21;i++){var d=today();d.setDate(d.getDate()+i);var di=(d.getDay()+6)%7;if(di>4||HOL[key(d)])continue;if((L[di]||[]).some(function(x){return subj(x[1])==s}))return key(d)}var n=today();n.setDate(n.getDate()+1);return key(n)}
-function tkRender(u,showForm){var box=$("#tk"),a=tasks(u).slice().sort(function(x,y){return (x.done-y.done)||(x.due>y.due?1:x.due<y.due?-1:0)}),open=a.filter(function(x){return !x.done}).length;
- var rows=a.map(function(x){var n=days(dd(x.due));return '<div class="ls'+(x.done?" past":"")+'"><input type="checkbox" class="ck" data-c="'+x.id+'"'+(x.done?" checked":"")+'><div style="flex:1;min-width:0"><div'+(x.done?' style="text-decoration:line-through"':"")+'>'+esc(x.t)+'</div><div class="t">'+esc(x.s)+' · до '+fmtD(x.due)+'</div></div>'+(x.done?"":'<span class="bdg'+(n<=1?" hot":"")+'">'+(n<0?"просрочено":left(n))+'</span>')+'<button class="x" data-x="'+x.id+'" aria-label="Удалить">×</button></div>'}).join("");
+function questStars(u){return ld("fc_stars_"+u.login,0)}
+function tkRender(u,showForm){
+ var box=$("#tk"),a=tasks(u).slice().sort(function(x,y){return (x.done-y.done)||(x.due>y.due?1:x.due<y.due?-1:0)}),open=a.filter(function(x){return !x.done}).length,done=a.filter(function(x){return x.done}).length,stars=questStars(u);
+ var rows=a.map(function(x){var n=days(dd(x.due));return '<div class="quest-row'+(x.done?" completed":"")+'"><input type="checkbox" class="ck" data-c="'+x.id+'"'+(x.done?" checked":"")+'><div style="flex:1;min-width:0"><div class="quest-name">'+esc(x.t)+'</div><div class="t">'+esc(x.s)+' · до '+fmtD(x.due)+'</div><div class="quest-reward">'+(x.rewarded?'✓ Награда получена':'★ +10 звёзд за выполнение')+'</div></div>'+(x.done?'': '<span class="bdg'+(n<=1?" hot":"")+'">'+(n<0?"просрочено":left(n))+'</span>')+'<button class="x" data-x="'+x.id+'" aria-label="Удалить">×</button></div>'}).join("");
  var sl=subjList(u);
- box.innerHTML='<h2>Задания'+(open?' · осталось '+open:'')+'</h2>'+(rows||'<div class="pad mu">Заданий пока нет</div>')+(showForm?'<div class="pad tf" style="border-top:1px solid var(--bd)"><label>Предмет</label><select id="ts">'+sl.map(function(s){return "<option>"+esc(s)+"</option>"}).join("")+'</select><label>Задание</label><input id="tt" maxlength="120" placeholder="Например, упр. 25, стр. 40" /><label>Срок сдачи</label><input id="td" type="date" /><div class="row" style="margin-top:12px"><button class="btn" id="tc">Отмена</button><button class="btn p" id="tsv" style="margin:0">Сохранить</button></div></div>':'<div class="pad"><button class="btn" id="ta" style="width:100%">+ Добавить задание</button></div>');
- box.querySelectorAll("[data-c]").forEach(function(c){c.onchange=function(){var l=tasks(u);l.forEach(function(x){if(String(x.id)==c.dataset.c)x.done=c.checked?1:0});sv("fc_tk_"+u.login,l);tkRender(u)}});
+ box.innerHTML='<div class="quest-head"><div><div class="quest-kicker">FUNKITON CHALLENGES</div><h2>Квесты</h2><div class="mu">'+done+' выполнено · '+open+' осталось</div></div><div class="quest-stars">★ '+stars+'</div></div><div class="quest-progress"><span style="width:'+(a.length?Math.round(done/a.length*100):0)+'%"></span></div>'+(rows||'<div class="pad mu">Квестов пока нет. Добавь первое задание и получай звёзды за выполнение.</div>')+(showForm?'<div class="pad tf" style="border-top:1px solid var(--bd)"><label>Предмет</label><select id="ts">'+sl.map(function(s){return "<option>"+esc(s)+"</option>"}).join("")+'</select><label>Квест / задание</label><input id="tt" maxlength="120" placeholder="Например, решить 5 задач по физике" /><label>Срок сдачи</label><input id="td" type="date" /><div class="row" style="margin-top:12px"><button class="btn" id="tc">Отмена</button><button class="btn p" id="tsv" style="margin:0">Добавить квест</button></div></div>':'<div class="pad"><button class="btn" id="ta" style="width:100%">+ Добавить квест</button></div>');
+ box.querySelectorAll("[data-c]").forEach(function(c){c.onchange=function(){var l=tasks(u),gain=0;l.forEach(function(x){if(String(x.id)==c.dataset.c){x.done=c.checked?1:0;if(c.checked&&!x.rewarded){x.rewarded=1;gain=10}}});if(gain){sv("fc_stars_"+u.login,questStars(u)+gain)}sv("fc_tk_"+u.login,l);tkRender(u)}});
  box.querySelectorAll("[data-x]").forEach(function(b){b.onclick=function(){sv("fc_tk_"+u.login,tasks(u).filter(function(x){return String(x.id)!=b.dataset.x}));tkRender(u)}});
  if(showForm){var s=$("#ts"),d=$("#td");var setD=function(){d.value=s.value=="Другое"?(function(){var n=today();n.setDate(n.getDate()+1);return key(n)})():nextLesson(u,s.value)};s.onchange=setD;setD();
   $("#tc").onclick=function(){tkRender(u)};
-  $("#tsv").onclick=function(){var v=$("#tt").value.trim();if(!v){$("#tt").focus();return}var l=tasks(u);l.push({id:Date.now(),s:s.value,t:v,due:d.value||key(today()),done:0});sv("fc_tk_"+u.login,l);tkRender(u)}}
- else $("#ta").onclick=function(){tkRender(u,true)}}
+  $("#tsv").onclick=function(){var v=$("#tt").value.trim();if(!v){$("#tt").focus();return}var l=tasks(u);l.push({id:Date.now(),s:s.value,t:v,due:d.value||key(today()),done:0,rewarded:0});sv("fc_tk_"+u.login,l);tkRender(u)}}
+ else $("#ta").onclick=function(){tkRender(u,true)}
+}
 
 function vCalc(u,m){
  var deg=true;
