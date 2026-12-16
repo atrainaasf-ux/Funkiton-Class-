@@ -131,9 +131,9 @@ function initSt(){var d=new Date().getDay();st=d==0||d==6?{off:1,day:0}:{off:0,d
 function go(v){view=v;if(!st)initSt();shell()}
 function shell(){unsub();var u=users[cur];if(!u)return auth();
  var T=[["home","Главная"],["sch","Расписание"],["soch","СОР/СОЧ"],["can","Столовая"],["ai","ИИ"],["more","Ещё"]];
- app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim","calc"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
+ app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim","calc","gifts"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
  app.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});$("#avb").onclick=function(){go("me")};
- ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch,bilim:vBilim,calc:vCalc})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
+ ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch,bilim:vBilim,calc:vCalc,gifts:vGifts})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
 function lessons(u,di,date,hl){var L=(TT[u.grade+u.letter]||[])[di]||[],h=HOL[key(date)];
  if(h)return '<div class="pad mu">Выходной: '+esc(h)+'</div>';if(!L.length)return '<div class="pad mu">Уроков нет</div>';
  var now=new Date(),mn=now.getHours()*60+now.getMinutes(),isT=key(date)==key(now);
@@ -464,9 +464,55 @@ function vTch(u,m){
  req("/api/auth",{action:"me"}).then(function(d){roleUser=d.user;panel()}).catch(login)
 }
 /* рейтинг */
-function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["me","Аккаунт","Имя, класс, фото, новый пароль"]];
+function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["gifts","Funkiton Gifts","Коллекционные подарки, коллекция и внутренняя площадка"],["me","Аккаунт","Имя, класс, фото, новый пароль"]];
  m.innerHTML='<div class="box">'+I.map(function(x){return '<div class="ls" data-go="'+x[0]+'" style="cursor:pointer"><div style="flex:1"><div>'+x[1]+'</div><div class="t">'+x[2]+'</div></div><span class="mu">›</span></div>'}).join("")+'</div>';
  m.querySelectorAll("[data-go]").forEach(function(e){e.onclick=function(){go(e.dataset.go)}})}
+
+
+function vGifts(u,m){
+ var catalog=[
+  {id:"rose",name:"Golden Rose",rarity:"Обычный",price:35,icon:"🌹",bg:"linear-gradient(145deg,#4b1d28,#c84f62)"},
+  {id:"star",name:"Starlight",rarity:"Обычный",price:45,icon:"⭐",bg:"linear-gradient(145deg,#172c59,#5284d8)"},
+  {id:"teddy",name:"Teddy",rarity:"Редкий",price:75,icon:"🧸",bg:"linear-gradient(145deg,#4d2c62,#b77bce)"},
+  {id:"diamond",name:"Blue Diamond",rarity:"Редкий",price:110,icon:"💎",bg:"linear-gradient(145deg,#123f69,#43b5df)"},
+  {id:"crown",name:"Royal Crown",rarity:"Эпический",price:180,icon:"👑",bg:"linear-gradient(145deg,#563b12,#e6b84d)"},
+  {id:"planet",name:"Mini Planet",rarity:"Легендарный",price:300,icon:"🪐",bg:"linear-gradient(145deg,#22205c,#9866e8)"}
+ ];
+ var invKey="fc_gift_inv_"+u.login,coinKey="fc_gift_coins_"+u.login;
+ var inv=ld(invKey,[]),coins=ld(coinKey,null),market=ld("fc_gift_market",[]),serial=ld("fc_gift_serial",0);
+ if(coins===null){coins=250;sv(coinKey,coins)}
+ function save(){sv(invKey,inv);sv(coinKey,coins);sv("fc_gift_market",market);sv("fc_gift_serial",serial)}
+ function card(g,owned){
+  return '<div class="fg-card"><div class="fg-art" style="background:'+g.bg+'"><span>'+g.icon+'</span><small>'+esc(g.rarity)+'</small></div><div class="fg-info"><b>'+esc(g.name)+'</b><div class="mu">'+(owned?'№ '+g.serial:'Цена: '+g.price+' FC')+'</div>'+(owned?'<button class="btn fg-action" data-list="'+g.uid+'">Выставить</button>':'<button class="btn fg-action" data-buy="'+g.id+'">Получить</button>')+'</div></div>';
+ }
+ function draw(tab,msg){
+  inv=ld(invKey,[]);coins=ld(coinKey,0);market=ld("fc_gift_market",[]);
+  var mine=inv.filter(function(x){return x.owner===u.login});
+  var html='<button class="btn" id="gbk" style="margin-bottom:10px">← Ещё</button>'+
+   '<div class="fg-hero"><div><div class="mu" style="color:#e1dcff">FUNKITON DIGITAL COLLECTIBLES</div><h2>Funkiton Gifts</h2><div class="fg-balance">◆ '+coins+' FC</div></div><div class="fg-logo">✦</div></div>'+
+   '<div class="tabs fg-tabs"><button class="btn '+(tab==="shop"?"on":"")+'" data-tab="shop">Подарки</button><button class="btn '+(tab==="collection"?"on":"")+'" data-tab="collection">Коллекция · '+mine.length+'</button><button class="btn '+(tab==="market"?"on":"")+'" data-tab="market">Маркет</button></div>'+
+   (msg?'<div class="fg-message">'+esc(msg)+'</div>':'');
+  if(tab==="shop"){
+   html+='<div class="mu" style="margin:0 0 10px">Покупай виртуальные подарки за FC и собирай коллекцию. FC не имеют денежной стоимости.</div><div class="fg-grid">'+catalog.map(function(g){return card(g,false)}).join("")+'</div>';
+  }else if(tab==="collection"){
+   html+='<div class="mu" style="margin-bottom:10px">Твои экземпляры с уникальными серийными номерами.</div>';
+   html+=mine.length?'<div class="fg-grid">'+mine.map(function(x){var g=catalog.find(function(c){return c.id===x.type})||catalog[0];return card(Object.assign({},g,{serial:x.serial,uid:x.uid}),true)}).join("")+'</div>':'<div class="box pad mu">Коллекция пока пустая. Загляни в раздел «Подарки».</div>';
+   html+='<div class="box pad" style="margin-top:12px"><b>Отправить подарок ученику</b><label>Логин получателя Funkiton Class</label><input id="gift-to" maxlength="20" placeholder="логин ученика"><label>Подарок из коллекции</label><select id="gift-send">'+mine.map(function(x){var g=catalog.find(function(c){return c.id===x.type});return '<option value="'+x.uid+'">'+esc(g?g.name:x.type)+' · №'+x.serial+'</option>'}).join("")+'</select><button class="btn p" id="gift-send-btn" '+(!mine.length?'disabled':'')+'>Отправить подарок</button><div class="mu" id="gift-send-msg"></div></div>';
+  }else{
+   var listings=market.filter(function(x){return x.status==="listed"});
+   html+='<div class="mu" style="margin:0 0 10px">Внутренний обмен между аккаунтами на этом устройстве. Только виртуальные FC — без реальных денег.</div>';
+   html+=listings.length?'<div class="fg-grid">'+listings.map(function(x){var g=catalog.find(function(c){return c.id===x.type})||catalog[0];return '<div class="fg-card"><div class="fg-art" style="background:'+g.bg+'"><span>'+g.icon+'</span><small>'+esc(g.rarity)+'</small></div><div class="fg-info"><b>'+esc(g.name)+'</b><div class="mu">№ '+x.serial+' · '+esc(x.sellerName)+'</div><div class="mu">◆ '+x.price+' FC</div><button class="btn fg-action" data-marketbuy="'+x.uid+'" '+(x.seller===u.login?'disabled':'')+'>'+(x.seller===u.login?'Твой лот':'Купить')+'</button></div></div>'}).join("")+'</div>':'<div class="box pad mu">Пока нет объявлений. Выставь подарок из своей коллекции.</div>';
+  }
+  m.innerHTML=html;
+  $("#gbk").onclick=function(){go("more")};
+  m.querySelectorAll("[data-tab]").forEach(function(b){b.onclick=function(){draw(b.dataset.tab)}});
+  m.querySelectorAll("[data-buy]").forEach(function(b){b.onclick=function(){var g=catalog.find(function(x){return x.id===b.dataset.buy});if(!g||coins<g.price){draw(tab,"Недостаточно FC. Выбери подарок дешевле.");return}coins-=g.price;serial++;inv.push({uid:"fg"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:g.id,serial:serial,owner:u.login,created:Date.now()});save();draw(tab,"Подарок добавлен в коллекцию!") }});
+  m.querySelectorAll("[data-list]").forEach(function(b){b.onclick=function(){var x=inv.find(function(z){return z.uid===b.dataset.list&&z.owner===u.login});if(!x)return;var price=prompt("Цена в FC (от 1 до 5000):",""+(catalog.find(function(g){return g.id===x.type}).price));if(price===null)return;price=Number(price);if(!Number.isInteger(price)||price<1||price>5000){draw("collection","Укажи целое число от 1 до 5000 FC.");return}var g=catalog.find(function(z){return z.id===x.type});market.push({uid:x.uid,type:x.type,serial:x.serial,seller:u.login,sellerName:u.name,price:price,status:"listed"});inv=inv.filter(function(z){return z.uid!==x.uid});save();draw("collection","Лот выставлен на внутренний маркет.")}});
+  m.querySelectorAll("[data-marketbuy]").forEach(function(b){b.onclick=function(){var x=market.find(function(z){return z.uid===b.dataset.marketbuy&&z.status==="listed"});if(!x||x.seller===u.login)return;if(coins<x.price){draw("market","Недостаточно FC для покупки.");return}coins-=x.price;sv(coinKey,coins);var sellerCoins=ld("fc_gift_coins_"+x.seller,0);sv("fc_gift_coins_"+x.seller,sellerCoins+x.price);inv.push({uid:x.uid,type:x.type,serial:x.serial,owner:u.login,created:Date.now()});x.status="sold";save();draw("market","Покупка успешна. Подарок теперь в твоей коллекции.")}});
+  var sb=$("#gift-send-btn");if(sb)sb.onclick=function(){var to=$("#gift-to").value.trim().toLowerCase(),uid=$("#gift-send").value,recipient=users[to],x=inv.find(function(z){return z.uid===uid&&z.owner===u.login});if(!recipient){$("#gift-send-msg").textContent="Такой локальный аккаунт не найден на этом устройстве.";return}if(to===u.login){$("#gift-send-msg").textContent="Нельзя отправить подарок самому себе.";return}if(!x){$("#gift-send-msg").textContent="Выбери подарок.";return}x.owner=to;save();draw("collection","Подарок отправлен аккаунту "+to+".")};
+ }
+ draw("shop");
+}
 
 function vBilim(u,m){
  var d=bilimData,profile=d&&d.profile||{};
