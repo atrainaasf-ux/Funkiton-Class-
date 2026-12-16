@@ -14,7 +14,30 @@ module.exports=async function(req,res){
    id BIGSERIAL PRIMARY KEY, class_code VARCHAR(8) NOT NULL, display_name VARCHAR(80) NOT NULL,
    message VARCHAR(300) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fc_dm_messages (id BIGSERIAL PRIMARY KEY,sender_id BIGINT NOT NULL REFERENCES fc_accounts(id),recipient_id BIGINT NOT NULL REFERENCES fc_accounts(id),message VARCHAR(1000) NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); await pool.query('CREATE INDEX IF NOT EXISTS fc_dm_pair_idx ON fc_dm_messages(sender_id,recipient_id,id)');
   const u=await current(req), action=String(req.query.action||req.body?.action||'list');
+  if(action==='dm-list'||action==='dm-send'){
+   if(!u||u.role!=='student')return json(res,401,{error:'Для личных сообщений войди в серверный аккаунт через Funkiton Gifts.'});
+   const own=String(u.login||'').toLowerCase();
+   const peer=String(req.body?.with||req.body?.to||'').trim().toLowerCase();
+   if(!/^[a-z0-9_]{3,32}$/.test(peer)||peer===own)return json(res,400,{error:'Проверь логин собеседника.'});
+   const recipient=await pool.query("SELECT id,login FROM fc_accounts WHERE login=$1 AND role='student'",[peer]);
+   if(!recipient.rowCount)return json(res,404,{error:'Такой ученик не найден или ещё не привязал аккаунт к серверу.'});
+   const peerId=recipient.rows[0].id;
+   if(action==='dm-list'){
+    const r=await pool.query("SELECT m.id,s.login AS sender_login,m.message,m.created_at FROM fc_dm_messages m JOIN fc_accounts s ON s.id=m.sender_id WHERE (m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1) ORDER BY m.id DESC LIMIT 100",[u.id,peerId]);
+    return json(res,200,{peer:peer,messages:r.rows.reverse()});
+   }
+   if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});
+   const message=String(req.body?.message||'').trim();
+   if(!message||message.length>1000)return json(res,400,{error:'Сообщение должно быть от 1 до 1000 символов.'});
+   const ip=String(req.headers['x-forwarded-for']||'unknown').split(',')[0].trim(),key=crypto.createHash('sha256').update(ip+':dm:'+own).digest('hex');
+   const now=Date.now(),entry=chatLimits.get(key);
+   if(entry&&entry.until>now&&entry.count>=20)return json(res,429,{error:'Слишком часто. Подожди минуту.'});
+   if(!entry||entry.until<=now)chatLimits.set(key,{count:1,until:now+60000});else entry.count++;
+   const r=await pool.query("INSERT INTO fc_dm_messages(sender_id,recipient_id,message) VALUES($1,$2,$3) RETURNING id,message,created_at",[u.id,peerId,message]);
+   return json(res,201,{message:r.rows[0]});
+  }
   if(action==='chat-list'){
    const cls=String(req.query.class||'').toUpperCase();
    if(!/^(7|8|9|10|11)[А-ЯA-Z]$/.test(cls))return json(res,400,{error:'Неверный класс.'});
