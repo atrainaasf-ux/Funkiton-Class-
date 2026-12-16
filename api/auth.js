@@ -45,6 +45,7 @@ async function schema() {
     id BIGSERIAL PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, role VARCHAR(16) NOT NULL CHECK (role IN ('teacher','student')),
     created_by BIGINT NOT NULL REFERENCES fc_accounts(id), expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ
   )`);
+  await pool.query("ALTER TABLE fc_invites ADD COLUMN IF NOT EXISTS target_login VARCHAR(32)");
   await pool.query(`CREATE TABLE IF NOT EXISTS fc_assignments (
     id BIGSERIAL PRIMARY KEY, class_code VARCHAR(8) NOT NULL, subject VARCHAR(80) NOT NULL,
     title VARCHAR(180) NOT NULL, due_date DATE NOT NULL, created_by BIGINT NOT NULL REFERENCES fc_accounts(id),
@@ -142,6 +143,25 @@ module.exports = async function handler(req, res) {
       }
       return json(res,200,{ok:true,synced});
     }
+    if (action === 'claim-existing') {
+      const login=String(body.login||'').trim().toLowerCase();
+      const password=String(body.password||'');
+      const invite=String(body.invite||'').trim();
+      if(!/^[a-z0-9_]{3,32}$/.test(login)||password.length<12||password.length>200||!invite) return json(res,400,{error:'Проверь логин, пароль (от 12 символов) и приглашение.'});
+      const tokenHash=crypto.createHash('sha256').update(invite).digest('hex');
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const iv=await client.query("SELECT * FROM fc_invites WHERE token_hash=$1 AND used_at IS NULL AND expires_at>NOW() AND role='student' AND target_login=$2 FOR UPDATE",[tokenHash,login]);
+        if(!iv.rowCount){await client.query('ROLLBACK');return json(res,403,{error:'Приглашение не подходит этому логину или уже использовано.'});}
+        const acc=await client.query("SELECT id,login,display_name,role FROM fc_accounts WHERE login=$1 AND role='student' FOR UPDATE",[login]);
+        if(!acc.rowCount){await client.query('ROLLBACK');return json(res,404,{error:'Ученический аккаунт не найден. Сначала синхронизируй список аккаунтов.'});}
+        const salt=crypto.randomBytes(16).toString('hex');
+        await client.query('UPDATE fc_accounts SET salt=$1,password_hash=$2 WHERE id=$3',[salt,hash(password,salt),acc.rows[0].id]);
+        await client.query('UPDATE fc_invites SET used_at=NOW() WHERE id=$1',[iv.rows[0].id]);
+        await client.query('COMMIT');setSession(res,acc.rows[0]);return json(res,200,{user:acc.rows[0]});
+      } catch(e){await client.query('ROLLBACK');throw e;} finally{client.release();}
+    }
     if (action === 'list-accounts') {
       const user = await current(req);
       if (!user || user.role !== 'admin') return json(res,403,{error:'Для просмотра общего списка войдите в серверную панель администратора.'});
@@ -154,9 +174,11 @@ module.exports = async function handler(req, res) {
       const user=await current(req);
       if(!user || user.role!=='admin') return json(res,403,{error:'Только администратор может приглашать.'});
       const role=body.role==='teacher'?'teacher':'student';
+      const targetLogin=role==='student'?String(body.login||'').trim().toLowerCase():null;
+      if(role==='student'&&!/^[a-z0-9_]{3,20}$/.test(targetLogin||'')) return json(res,400,{error:'Для приглашения ученика укажи точный логин.'});
       const token=crypto.randomBytes(24).toString('base64url');
-      await pool.query("INSERT INTO fc_invites(token_hash,role,created_by,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '7 days')",[crypto.createHash('sha256').update(token).digest('hex'),role,user.id]);
-      return json(res,200,{invite:token,role,expiresInDays:7});
+      await pool.query("INSERT INTO fc_invites(token_hash,role,created_by,expires_at,target_login) VALUES($1,$2,$3,NOW()+INTERVAL '7 days',$4)",[crypto.createHash('sha256').update(token).digest('hex'),role,user.id,targetLogin]);
+      return json(res,200,{invite:token,role,targetLogin,expiresInDays:7});
     }
     return json(res,400,{error:'Неизвестное действие.'});
   } catch(error) {
