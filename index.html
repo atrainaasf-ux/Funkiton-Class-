@@ -578,7 +578,7 @@ function vGifts(u,m){
 
  }
  draw("shop");
- giftReq("/api/auth",{action:"me"}).then(function(d){if(d.user&&d.user.login===u.login&&d.user.role==="student"){serverUser=d.user;return syncGiftInventory().then(function(){serverChecking=false;draw("shop")})}serverChecking=false;draw("shop")}).catch(function(){serverChecking=false;draw("shop")});
+ giftReq("/api/auth",{action:"me"}).then(function(d){if(d.user&&d.user.login===u.login&&(d.user.role==="student"||d.user.role==="admin")){serverUser=d.user;return syncGiftInventory().then(function(){serverChecking=false;draw("shop")})}serverChecking=false;draw("shop")}).catch(function(){serverChecking=false;draw("shop")});
 }
 
 function vBilim(u,m){
