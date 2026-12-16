@@ -1,5 +1,5 @@
 // Funkiton AI — Vercel Serverless Function
-// Provider: Pollinations Classic API — free, no signup or API key; rate-limited.
+// Provider: AI Horde — free volunteer-hosted inference; rate-limited server-side.
 const crypto = require('node:crypto');
 
 const MAX_OUTPUT_TOKENS = 700;
