@@ -19,6 +19,7 @@ module.exports=async function(req,res){
   if(action==='dm-list'||action==='dm-send'){
    if(!u||u.role!=='student')return json(res,401,{error:'Для личных сообщений войди в серверный аккаунт через Funkiton Gifts.'});
    const own=String(u.login||'').toLowerCase();
+   if(String(req.body?.login||'').trim().toLowerCase()!==own)return json(res,403,{error:'Войди в Funkiton Gifts под тем же логином, что и в приложении.'});
    const peer=String(req.body?.with||req.body?.to||'').trim().toLowerCase();
    if(!/^[a-z0-9_]{3,32}$/.test(peer)||peer===own)return json(res,400,{error:'Проверь логин собеседника.'});
    const recipient=await pool.query("SELECT id,login FROM fc_accounts WHERE login=$1 AND role='student'",[peer]);
