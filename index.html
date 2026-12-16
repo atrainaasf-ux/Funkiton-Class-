@@ -139,12 +139,12 @@ function showPw(pw){app.innerHTML='<div class="top"><b>Аккаунт созда
 var view="home",st=null;
 function initSt(){var d=new Date().getDay();st=d==0||d==6?{off:1,day:0}:{off:0,day:d-1}}
 function isDeveloper(){return String(cur||"").trim().toLowerCase()==="funkiton_original"}
-function go(v){if((v==="gifts"||v==="bilim")&&!isDeveloper())v="more";view=v;if(!st)initSt();shell()}
+function go(v){if((v==="gifts"||v==="bilim"||v==="accounts")&&!isDeveloper())v="more";view=v;if(!st)initSt();shell()}
 function shell(){unsub();var u=users[cur];if(!u)return auth();
  var T=[["home","Главная"],["sch","Расписание"],["soch","СОР/СОЧ"],["can","Столовая"],["ai","ИИ"],["more","Ещё"]];
- app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim","calc","gifts"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
+ app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim","calc","gifts","accounts"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
  app.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});$("#avb").onclick=function(){go("me")};
- ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch,bilim:vBilim,calc:vCalc,gifts:vGifts})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
+ ({home:vHome,sch:vSch,soch:vSoch,can:vCan,ai:vAi,me:vMe,more:vMore,gr:vGr2,set:vSet,games:vGames,train:vTrain,notes:vNotes,chat:vChat,tch:vTch,bilim:vBilim,calc:vCalc,gifts:vGifts,accounts:vAccounts})[view](u,$("#mn"));if(view=="ai")setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},30)}
 function lessons(u,di,date,hl){var L=(TT[u.grade+u.letter]||[])[di]||[],h=HOL[key(date)];
  if(h)return '<div class="pad mu">Выходной: '+esc(h)+'</div>';if(!L.length)return '<div class="pad mu">Уроков нет</div>';
  var now=new Date(),mn=now.getHours()*60+now.getMinutes(),isT=key(date)==key(now);
@@ -474,8 +474,15 @@ function vTch(u,m){
  }
  req("/api/auth",{action:"me"}).then(function(d){roleUser=d.user;panel()}).catch(login)
 }
+/* список аккаунтов разработчика */
+function vAccounts(u,m){
+ if(!isDeveloper()){go("more");return}
+ var logins=Object.keys(users).sort(function(a,b){return a.localeCompare(b)});
+ m.innerHTML='<button class="btn" id="accback" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Аккаунты · '+logins.length+'</h2>'+(logins.length?logins.map(function(login){return '<div class="ls"><span>'+esc(login)+'</span></div>'}).join(""):'<div class="pad mu">Аккаунтов пока нет.</div>')+'</div><div class="mu">Показываются только логины. Пароли и их хеши здесь не выводятся.</div><div class="mu" style="margin-top:6px">Сейчас отображаются аккаунты, сохранённые на этом устройстве. Общего серверного списка пока нет.</div>';
+ $("#accback").onclick=function(){go("more")};
+}
 /* рейтинг */
-function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["gifts","Funkiton Gifts","Коллекционные подарки, коллекция и внутренняя площадка"],["me","Аккаунт","Имя, класс, фото, новый пароль"]].filter(function(x){return isDeveloper()||(x[0]!=="bilim"&&x[0]!=="gifts")});
+function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["gifts","Funkiton Gifts","Коллекционные подарки, коллекция и внутренняя площадка"],["me","Аккаунт","Имя, класс, фото, новый пароль"],["accounts","Аккаунты","Список логинов пользователей"]].filter(function(x){return isDeveloper()||(x[0]!=="bilim"&&x[0]!=="gifts"&&x[0]!=="accounts")});
  m.innerHTML='<div class="box">'+I.map(function(x){return '<div class="ls" data-go="'+x[0]+'" style="cursor:pointer"><div style="flex:1"><div>'+x[1]+'</div><div class="t">'+x[2]+'</div></div><span class="mu">›</span></div>'}).join("")+'</div>';
  m.querySelectorAll("[data-go]").forEach(function(e){e.onclick=function(){go(e.dataset.go)}})}
 
