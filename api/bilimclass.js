@@ -100,7 +100,7 @@ module.exports = async function handler(req, res) {
     const nowKz = new Date(Date.now() + 5 * 60 * 60 * 1000);
     const todayKz = Date.UTC(nowKz.getUTCFullYear(), nowKz.getUTCMonth(), nowKz.getUTCDate());
     const parsePeriodDate = value => {
-      if (typeof value !== 'string' || !/^\\d{2}\\.\\d{2}\\.\\d{4}$/.test(value)) return NaN;
+      if (typeof value !== 'string' || !/^\d{2}\.\d{2}\.\d{4}$/.test(value)) return NaN;
       const [day, month, year] = value.split('.').map(Number);
       return Date.UTC(year, month - 1, day);
     };
