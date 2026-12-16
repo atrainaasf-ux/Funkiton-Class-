@@ -219,7 +219,7 @@ module.exports = async function handler(req, res) {
           messages: [{ role: 'system', content: system }, ...clean],
           max_tokens: 700,
           temperature: 0.6,
-          horde: { availability_mode: 'fail_fast', include_reasoning: false, context_fit: 'truncate_oldest' }
+          horde: { availability_mode: 'wait', include_reasoning: false, context_fit: 'truncate_oldest' }
         })
       });
       const submitRaw = await submitResponse.text();
