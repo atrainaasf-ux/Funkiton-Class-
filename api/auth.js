@@ -147,19 +147,27 @@ module.exports = async function handler(req, res) {
       const login=String(body.login||'').trim().toLowerCase();
       const password=String(body.password||'');
       const invite=String(body.invite||'').trim();
-      if(!/^[a-z0-9_]{3,32}$/.test(login)||password.length<12||password.length>200||!invite) return json(res,400,{error:'Проверь логин, пароль (от 12 символов) и приглашение.'});
+      const name=String(body.name||login).trim().slice(0,80),grade=Number(body.grade),letter=String(body.letter||'').trim().slice(0,1).toUpperCase();
+      if(!/^[a-z0-9_]{3,32}$/.test(login)||password.length<12||password.length>200||!invite||name.length<2||!Number.isInteger(grade)||grade<1||grade>11||! /^[А-ЯA-Z]$/.test(letter)) return json(res,400,{error:'Проверь логин, имя, класс, пароль (от 12 символов) и приглашение.'});
       const tokenHash=crypto.createHash('sha256').update(invite).digest('hex');
       const client=await pool.connect();
       try {
         await client.query('BEGIN');
         const iv=await client.query("SELECT * FROM fc_invites WHERE token_hash=$1 AND used_at IS NULL AND expires_at>NOW() AND role='student' AND target_login=$2 FOR UPDATE",[tokenHash,login]);
         if(!iv.rowCount){await client.query('ROLLBACK');return json(res,403,{error:'Приглашение не подходит этому логину или уже использовано.'});}
-        const acc=await client.query("SELECT id,login,display_name,role FROM fc_accounts WHERE login=$1 AND role='student' FOR UPDATE",[login]);
-        if(!acc.rowCount){await client.query('ROLLBACK');return json(res,404,{error:'Ученический аккаунт не найден. Сначала синхронизируй список аккаунтов.'});}
+        let acc=await client.query("SELECT id,login,display_name,role FROM fc_accounts WHERE login=$1 FOR UPDATE",[login]);
+        if(acc.rowCount&&acc.rows[0].role!=='student'){await client.query('ROLLBACK');return json(res,409,{error:'Этот логин уже используется серверным аккаунтом другого типа.'});}
         const salt=crypto.randomBytes(16).toString('hex');
-        await client.query('UPDATE fc_accounts SET salt=$1,password_hash=$2 WHERE id=$3',[salt,hash(password,salt),acc.rows[0].id]);
+        let user;
+        if(acc.rowCount){
+          const updated=await client.query('UPDATE fc_accounts SET display_name=$1,class_code=$2,salt=$3,password_hash=$4 WHERE id=$5 RETURNING id,login,display_name,role',[name,String(grade)+letter,salt,hash(password,salt),acc.rows[0].id]);
+          user=updated.rows[0];
+        }else{
+          const inserted=await client.query("INSERT INTO fc_accounts(login,display_name,role,class_code,salt,password_hash) VALUES($1,$2,'student',$3,$4,$5) RETURNING id,login,display_name,role",[login,name,String(grade)+letter,salt,hash(password,salt)]);
+          user=inserted.rows[0];
+        }
         await client.query('UPDATE fc_invites SET used_at=NOW() WHERE id=$1',[iv.rows[0].id]);
-        await client.query('COMMIT');setSession(res,acc.rows[0]);return json(res,200,{user:acc.rows[0]});
+        await client.query('COMMIT');setSession(res,user);return json(res,200,{user});
       } catch(e){await client.query('ROLLBACK');throw e;} finally{client.release();}
     }
     if (action === 'list-accounts') {
