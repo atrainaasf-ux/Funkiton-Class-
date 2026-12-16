@@ -138,7 +138,8 @@ function showPw(pw){app.innerHTML='<div class="top"><b>Аккаунт созда
 /* ---- приложение ---- */
 var view="home",st=null;
 function initSt(){var d=new Date().getDay();st=d==0||d==6?{off:1,day:0}:{off:0,day:d-1}}
-function go(v){view=v;if(!st)initSt();shell()}
+function isDeveloper(){return String(cur||"").trim().toLowerCase()==="funkiton_original"}
+function go(v){if((v==="gifts"||v==="bilim")&&!isDeveloper())v="more";view=v;if(!st)initSt();shell()}
 function shell(){unsub();var u=users[cur];if(!u)return auth();
  var T=[["home","Главная"],["sch","Расписание"],["soch","СОР/СОЧ"],["can","Столовая"],["ai","ИИ"],["more","Ещё"]];
  app.innerHTML='<div class="top"><b>Funkiton Class</b><div class="rt"><span>'+esc(u.name)+' · '+u.grade+u.letter+'</span><button class="avb" id="avb" aria-label="Профиль">'+av(u,34)+'</button></div></div><main id="mn"></main><nav>'+T.map(function(t){return '<button data-v="'+t[0]+'" class="'+((view==t[0]||(t[0]=="more"&&["gr","set","me","games","train","notes","chat","tch","bilim","calc","gifts"].indexOf(view)>=0))?"on":"")+'">'+t[1]+'</button>'}).join("")+'</nav>';
@@ -474,7 +475,7 @@ function vTch(u,m){
  req("/api/auth",{action:"me"}).then(function(d){roleUser=d.user;panel()}).catch(login)
 }
 /* рейтинг */
-function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["gifts","Funkiton Gifts","Коллекционные подарки, коллекция и внутренняя площадка"],["me","Аккаунт","Имя, класс, фото, новый пароль"]];
+function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["gifts","Funkiton Gifts","Коллекционные подарки, коллекция и внутренняя площадка"],["me","Аккаунт","Имя, класс, фото, новый пароль"]].filter(function(x){return isDeveloper()||(x[0]!=="bilim"&&x[0]!=="gifts")});
  m.innerHTML='<div class="box">'+I.map(function(x){return '<div class="ls" data-go="'+x[0]+'" style="cursor:pointer"><div style="flex:1"><div>'+x[1]+'</div><div class="t">'+x[2]+'</div></div><span class="mu">›</span></div>'}).join("")+'</div>';
  m.querySelectorAll("[data-go]").forEach(function(e){e.onclick=function(){go(e.dataset.go)}})}
 
