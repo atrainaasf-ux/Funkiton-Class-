@@ -7,14 +7,17 @@ const PER_MINUTE_PER_LOGIN = 4;
 const DAILY_PER_LOGIN = 25;
 const DAILY_PER_IP = 50;
 
-// Best-effort per-instance throttling. Serverless instances are not shared,
-// so the provider's own free-tier limits remain the final guardrail.
+// PostgreSQL makes limits shared across Vercel serverless instances.
+// The in-memory fallback is retained for deployments without DATABASE_URL.
 const counters = globalThis.__funkitonAiCounters || (globalThis.__funkitonAiCounters = new Map());
+let ratePool;
+let rateSchemaPromise;
 
 function json(res, status, body) {
   res.status(status);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.send(JSON.stringify(body));
 }
 
@@ -37,6 +40,50 @@ function pruneCounters() {
   if (counters.size > 5000) counters.clear();
 }
 
+function digest(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex');
+}
+
+async function databaseHit(bucket, subject, windowMs) {
+  if (!ratePool) {
+    const { Pool } = require('pg');
+    ratePool = globalThis.__funkitonAiRatePool || (globalThis.__funkitonAiRatePool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+      max: 2,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 5000
+    }));
+  }
+  if (!rateSchemaPromise) {
+    rateSchemaPromise = ratePool.query(`CREATE TABLE IF NOT EXISTS fc_ai_rate_limits (
+      bucket VARCHAR(32) NOT NULL,
+      subject_hash CHAR(64) NOT NULL,
+      window_start BIGINT NOT NULL,
+      hits INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (bucket, subject_hash, window_start)
+    )`);
+  }
+  await rateSchemaPromise;
+  const start = Math.floor(Date.now() / windowMs) * windowMs;
+  const result = await ratePool.query(
+    `INSERT INTO fc_ai_rate_limits (bucket, subject_hash, window_start, hits)
+     VALUES ($1, $2, $3, 1)
+     ON CONFLICT (bucket, subject_hash, window_start)
+     DO UPDATE SET hits = fc_ai_rate_limits.hits + 1
+     RETURNING hits`,
+    [bucket, digest(subject), start]
+  );
+  return Number(result.rows[0].hits);
+}
+
+async function overLimit(bucket, subject, windowMs, max, localKey) {
+  if (process.env.DATABASE_URL) {
+    return (await databaseHit(bucket, subject, windowMs)) > max;
+  }
+  return hit(localKey, windowMs) > max;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -45,6 +92,15 @@ module.exports = async function handler(req, res) {
 
   const body = req.body || {};
   if (body.action === 'practice-poll' || body.action === 'chat-poll') {
+    const pollIp = String(req.headers['x-real-ip'] || (req.headers['x-forwarded-for'] || 'unknown').split(',')[0]).trim().slice(0, 80);
+    try {
+      if (await overLimit('poll-minute', pollIp, 60_000, 30, 'poll:' + pollIp)) {
+        return json(res, 429, { error: 'Слишком много проверок статуса. Подожди немного.' });
+      }
+    } catch (error) {
+      console.error('Funkiton AI rate-limit storage failed:', error.message);
+      return json(res, 503, { error: 'Защита ИИ временно недоступна. Попробуй позже.' });
+    }
     const requestId = typeof body.requestId === 'string' ? body.requestId : '';
     if (!/^[a-zA-Z0-9-]{8,100}$/.test(requestId)) {
       return json(res, 400, { error: 'Некорректный номер задания.' });
@@ -79,20 +135,27 @@ module.exports = async function handler(req, res) {
       return json(res, 502, { error: 'Не удалось проверить готовность теста. Попробуй ещё раз.' });
     }
   }
+  if (!body || typeof body !== 'object' || !['chat-start', 'practice-start'].includes(body.action)) {
+    return json(res, 400, { error: 'Неизвестное действие.' });
+  }
+  if (Buffer.byteLength(JSON.stringify(body), 'utf8') > 60000) {
+    return json(res, 413, { error: 'Запрос слишком большой.' });
+  }
   const login = typeof body.login === 'string'
     ? body.login.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40)
     : '';
-  const context = typeof body.context === 'string' ? body.context.slice(0, 5000) : '';
-  const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
+  const context = typeof body.context === 'string' && body.context.length <= 5000 ? body.context : '';
+  const messages = Array.isArray(body.messages) && body.messages.length <= 12 ? body.messages : [];
 
   if (!login || !context || !messages.length) {
-    return json(res, 400, { error: 'Invalid request' });
+    return json(res, 400, { error: 'Некорректный запрос.' });
   }
 
   const clean = [];
   for (const message of messages) {
     if (!message || !['user', 'assistant'].includes(message.role) || typeof message.content !== 'string') continue;
-    const content = message.content.trim().slice(0, 4000);
+    if (message.content.length > 4000) return json(res, 413, { error: 'Одно сообщение слишком длинное.' });
+    const content = message.content.trim();
     if (content) clean.push({ role: message.role, content });
   }
   if (!clean.length || clean[clean.length - 1].role !== 'user') {
@@ -156,21 +219,20 @@ module.exports = async function handler(req, res) {
   }
 
   pruneCounters();
-  const forwarded = req.headers['x-forwarded-for'];
-  const ip = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : 'unknown').slice(0, 80);
-  const hash = value => crypto.createHash('sha256').update(value).digest('hex').slice(0, 32);
-  const now = new Date();
-  const day = now.toISOString().slice(0, 10);
-  const minute = now.toISOString().slice(0, 16);
-  const accountHash = hash(ip + ':' + login);
-  const ipHash = hash(ip);
-
-  if (
-    hit('minute:' + minute + ':' + accountHash, 60_000) > PER_MINUTE_PER_LOGIN ||
-    hit('account-day:' + day + ':' + accountHash, 86_400_000) > DAILY_PER_LOGIN ||
-    hit('ip-day:' + day + ':' + ipHash, 86_400_000) > DAILY_PER_IP
-  ) {
-    return json(res, 429, { error: 'Достигнут дневной лимит Funkiton AI. Попробуй позже.' });
+  const ip = String(req.headers['x-real-ip'] || (req.headers['x-forwarded-for'] || 'unknown').split(',')[0]).trim().slice(0, 80);
+  const accountKey = ip + ':' + login;
+  try {
+    const limited = await Promise.all([
+      overLimit('chat-minute', accountKey, 60_000, PER_MINUTE_PER_LOGIN, 'minute:' + accountKey),
+      overLimit('chat-account-day', accountKey, 86_400_000, DAILY_PER_LOGIN, 'account-day:' + accountKey),
+      overLimit('chat-ip-day', ip, 86_400_000, DAILY_PER_IP, 'ip-day:' + ip)
+    ]);
+    if (limited.some(Boolean)) {
+      return json(res, 429, { error: 'Достигнут дневной лимит Funkiton AI. Попробуй позже.' });
+    }
+  } catch (error) {
+    console.error('Funkiton AI rate-limit storage failed:', error.message);
+    return json(res, 503, { error: 'Защита ИИ временно недоступна. Попробуй позже.' });
   }
 
   const system = [
