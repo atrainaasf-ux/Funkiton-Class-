@@ -86,11 +86,28 @@ module.exports = async function handler(req, res) {
         groupId: String(info.group.id)
       });
       const diary = await request(base + '/api/v4/os/clientoffice/diary?' + params, { headers: tokenHeaders });
-      schedule = diary.data?.days || diary.data?.schedule || [];
+      const days = diary.data?.days || diary.data?.schedule || [];
+      // BilimClass responses may call the lesson collection "subjects" or "schedule".
+      // Normalize both so the app renders homework and timetable consistently.
+      schedule = Array.isArray(days) ? days.map(day => ({
+        ...day,
+        subjects: Array.isArray(day.subjects) ? day.subjects :
+          (Array.isArray(day.schedule) ? day.schedule : [])
+      })) : [];
     }
 
-    const periods = periodsResult.data?.periods || [];
-    const period = periods.find(x => x.isCurrent) || periods[periods.length - 1];
+    const periods = periodsResult.data?.periods || weeksResult.data?.periods || [];
+    const nowKz = new Date(Date.now() + 5 * 60 * 60 * 1000);
+    const todayKz = Date.UTC(nowKz.getUTCFullYear(), nowKz.getUTCMonth(), nowKz.getUTCDate());
+    const parsePeriodDate = value => {
+      if (typeof value !== 'string' || !/^\\d{2}\\.\\d{2}\\.\\d{4}$/.test(value)) return NaN;
+      const [day, month, year] = value.split('.').map(Number);
+      return Date.UTC(year, month - 1, day);
+    };
+    const period = periods.find(x => x.isCurrent) ||
+      periods.find(x => todayKz >= parsePeriodDate(x.periodStart) && todayKz <= parsePeriodDate(x.periodEnd)) ||
+      periods.filter(x => parsePeriodDate(x.periodStart) <= todayKz).slice(-1)[0] ||
+      periods[periods.length - 1];
     let marks = [];
     if (period && auth.user_info.chatToken && info.studentInfo) {
       const periodNo = Number(period.period || 1);
