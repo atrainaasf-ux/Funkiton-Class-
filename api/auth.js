@@ -40,6 +40,7 @@ async function schema() {
     display_name VARCHAR(80) NOT NULL, role VARCHAR(16) NOT NULL CHECK (role IN ('admin','teacher','student')),
     salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await pool.query("ALTER TABLE fc_accounts ADD COLUMN IF NOT EXISTS class_code VARCHAR(8)");
   await pool.query(`CREATE TABLE IF NOT EXISTS fc_invites (
     id BIGSERIAL PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, role VARCHAR(16) NOT NULL CHECK (role IN ('teacher','student')),
     created_by BIGINT NOT NULL REFERENCES fc_accounts(id), expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ
@@ -120,6 +121,32 @@ module.exports = async function handler(req, res) {
       const r=await pool.query('SELECT * FROM fc_accounts WHERE login=$1',[login]);
       if(!r.rowCount || !safeEqual(hash(password,r.rows[0].salt),r.rows[0].password_hash)) return json(res,401,{error:'Неверный логин или пароль.'});
       setSession(res,r.rows[0]); return json(res,200,{user:{id:r.rows[0].id,login:r.rows[0].login,display_name:r.rows[0].display_name,role:r.rows[0].role}});
+    }
+    if (action === 'sync-local-accounts') {
+      const rows = Array.isArray(body.accounts) ? body.accounts.slice(0,100) : [];
+      let synced = 0;
+      for (const item of rows) {
+        const login = String(item.login || '').trim().toLowerCase();
+        const name = String(item.name || '').trim().slice(0,80);
+        const grade = Number(item.grade);
+        const letter = String(item.letter || '').trim().slice(0,1).toUpperCase();
+        if (!/^[a-z0-9_]{3,20}$/.test(login) || name.length < 2 || !Number.isInteger(grade) || grade < 1 || grade > 11 || !/^[А-ЯA-Z]$/.test(letter)) continue;
+        const classCode = String(grade) + letter;
+        const salt = crypto.randomBytes(16).toString('hex');
+        const passwordHash = hash(crypto.randomBytes(32).toString('hex'), salt);
+        await pool.query(
+          "INSERT INTO fc_accounts(login,display_name,role,salt,password_hash,class_code) VALUES($1,$2,'student',$3,$4,$5) ON CONFLICT(login) DO UPDATE SET display_name=EXCLUDED.display_name,class_code=EXCLUDED.class_code WHERE fc_accounts.role='student'",
+          [login,name,salt,passwordHash,classCode]
+        );
+        synced++;
+      }
+      return json(res,200,{ok:true,synced});
+    }
+    if (action === 'list-accounts') {
+      const user = await current(req);
+      if (!user || user.role !== 'admin') return json(res,403,{error:'Для просмотра общего списка войдите в серверную панель администратора.'});
+      const result = await pool.query("SELECT login,display_name,role,class_code,created_at FROM fc_accounts ORDER BY created_at DESC LIMIT 500");
+      return json(res,200,{accounts:result.rows});
     }
     if (action === 'me') { const user=await current(req); return user?json(res,200,{user}):json(res,401,{error:'Не выполнен вход.'}); }
     if (action === 'logout') { sessionCookie(res,'',0); return json(res,200,{ok:true}); }
