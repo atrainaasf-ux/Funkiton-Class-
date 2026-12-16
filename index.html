@@ -536,8 +536,8 @@ function vGifts(u,m){
   };
   return '<div class="fg-object">'+(art[id]||art.rose)+'</div>';
  }
- var invKey="fc_gift_inv_"+u.login,coinKey="fc_gift_coins_"+u.login;
- var inv=ld(invKey,[]),coins=ld(coinKey,null),market=ld("fc_gift_market",[]),serial=ld("fc_gift_serial",0);
+ var invKey="fc_gift_inv_"+u.login,coinKey="fc_gift_coins_"+u.login,starKey="fc_stars_"+u.login;
+ var inv=ld(invKey,[]),coins=ld(coinKey,null),stars=ld(starKey,0),market=ld("fc_gift_market",[]),serial=ld("fc_gift_serial",0);
  if(coins===null){coins=250;sv(coinKey,coins)}
  function save(){sv(invKey,inv);sv(coinKey,coins);sv(starKey,stars);sv("fc_gift_market",market);sv("fc_gift_serial",serial)}
  function card(g,owned){
