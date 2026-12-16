@@ -14,7 +14,10 @@ async function upstream(url, options = {}) {
   const raw = await response.text();
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
-  return { ok: response.ok, status: response.status, data };
+  const message = typeof data.message === 'string' ? data.message :
+    typeof data.error === 'string' ? data.error :
+    typeof data.detail === 'string' ? data.detail : '';
+  return { ok: response.ok, status: response.status, data, message: message.slice(0, 180) };
 }
 
 function getInfo(auth) {
@@ -39,6 +42,7 @@ module.exports = async function handler(req, res) {
     const deviceId = crypto.randomUUID();
     const base = 'https://api.bilimclass.kz';
     const common = {
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
       Accept: 'application/json',
       'Content-Type': 'application/json',
       'X-Localization': 'ru',
@@ -51,7 +55,7 @@ module.exports = async function handler(req, res) {
     const loginResult = await upstream(base + '/api/v2/os/login', {
       method: 'POST',
       headers: common,
-      body: JSON.stringify({ login, password, eduYear })
+      body: JSON.stringify({ login, password })
     });
     if (!loginResult.ok) {
       const status = loginResult.status;
@@ -59,7 +63,7 @@ module.exports = async function handler(req, res) {
         error: status === 401 || status === 403
           ? 'BilimClass отклонил авторизацию.'
           : 'Сервер BilimClass не смог выполнить вход.',
-        diagnostic: { stage, upstreamStatus: status }
+        diagnostic: { stage, upstreamStatus: status, upstreamMessage: loginResult.message || null }
       });
     }
 
