@@ -35,7 +35,10 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const deviceId = crypto.randomUUID();
+    const suppliedDeviceId = typeof req.body?.deviceId === 'string' ? req.body.deviceId : '';
+    const deviceId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedDeviceId)
+      ? suppliedDeviceId
+      : crypto.randomUUID();
     const base = 'https://api.bilimclass.kz';
     const common = {
       'Accept': 'application/json',
