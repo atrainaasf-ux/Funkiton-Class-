@@ -31,7 +31,7 @@ module.exports=async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return json(res,405,{error:'Method not allowed'});}
  if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET)return json(res,503,{error:'Сервер подарков не настроен.'});
  try{
-  await schema();const user=await current(req);if(!user||user.role!=='student')return json(res,401,{error:'Сначала привяжи ученический аккаунт к серверу.'});
+  await schema();const user=await current(req);if(!user||!['student','admin'].includes(user.role))return json(res,401,{error:'Сначала войди в серверный аккаунт.'});
   const body=req.body||{},action=String(body.action||'');
   if(action==='list'){
    const r=await pool.query("SELECT uid, gift_type AS type, serial, gift_from AS \"giftFrom\", gift_note AS \"giftNote\", EXTRACT(EPOCH FROM created_at)*1000 AS created FROM fc_gifts WHERE owner_id=$1 ORDER BY created_at DESC",[user.id]);
