@@ -468,55 +468,39 @@ function vMore(u,m){var I=[["bilim","BilimClass","Подключить оцен�
  m.innerHTML='<div class="box">'+I.map(function(x){return '<div class="ls" data-go="'+x[0]+'" style="cursor:pointer"><div style="flex:1"><div>'+x[1]+'</div><div class="t">'+x[2]+'</div></div><span class="mu">›</span></div>'}).join("")+'</div>';
  m.querySelectorAll("[data-go]").forEach(function(e){e.onclick=function(){go(e.dataset.go)}})}
 
-var bilimData=null;
 function vBilim(u,m){
- var d=bilimData;
- var profile=d&&d.profile||{};
- var out='<button class="btn" id="bbk" style="margin-bottom:10px">← Ещё</button>'+
- '<div class="box"><h2>Подключение BilimClass · экспериментально</h2><div class="pad">'+
- '<p class="mu">Введи логин и пароль от собственного аккаунта BilimClass. Funkiton не сохраняет пароль и токены: они используются только для запроса и удаляются после ответа. Данные и пароль проходят через сервер Funkiton и передаются BilimClass для входа.</p>'+
- '<label>Логин BilimClass</label><input id="bclogin" autocomplete="username" autocapitalize="none" maxlength="120" />'+
- '<label>Пароль BilimClass</label><input id="bcpass" type="password" autocomplete="current-password" maxlength="200" />'+
- '<label style="display:flex;gap:8px;align-items:flex-start;color:var(--tx);font-size:13px"><input id="bcconsent" type="checkbox" style="width:18px;height:18px;flex:none;margin:0">Я понимаю, что данные для входа будут переданы через сервер Funkiton в BilimClass. Это мой аккаунт, и я получил разрешение взрослого.</label>'+
- '<div class="err" id="bcerr"></div><button class="btn p" id="bcgo">Подключить и загрузить данные</button></div></div>';
- if(d){
-  out+='<div class="box"><h2>Аккаунт BilimClass</h2><div class="pad"><b>'+esc(profile.name||"Ученик")+'</b><div class="mu">'+esc(profile.school||"")+' · '+esc(profile.group||"")+'</div><div class="mu">Учебный год: '+esc(String(profile.eduYear||""))+'</div></div></div>';
-  var marks=Array.isArray(d.marks)?d.marks:[];
-  out+='<div class="box"><h2>Оценки ('+marks.length+')</h2>';
-  out+=marks.length?marks.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject||"Предмет")+'</b><div class="t">'+esc(x.date||"")+'</div></div><div class="r">'+
-   (x.regular_mark!=null?'<div>ФО: '+esc(String(x.regular_mark))+(x.regular_max!=null?'/'+esc(String(x.regular_max)):"")+'</div>':"")+
-   (x.sor_mark!=null?'<div>СОР: '+esc(String(x.sor_mark))+(x.sor_max!=null?'/'+esc(String(x.sor_max)):"")+'</div>':"")+
-   (x.soch_mark!=null?'<div>СОЧ: '+esc(String(x.soch_mark))+(x.soch_max!=null?'/'+esc(String(x.soch_max)):"")+'</div>':"")+
-   '</div></div>'}).join(""):'<div class="pad mu">Оценки за выбранный период не найдены.</div>';
-  out+='</div>';
-  var hw=[];(Array.isArray(d.schedule)?d.schedule:[]).forEach(function(day){(Array.isArray(day.subjects)?day.subjects:[]).forEach(function(x){if(x.homeworkBody)hw.push({date:day.dateFormat||day.date||"",subject:x.label||"Предмет",body:x.homeworkBody})})});
-  out+='<div class="box"><h2>Домашние задания ('+hw.length+')</h2>';
-  out+=hw.length?hw.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject)+'</b><div class="t">'+esc(x.date)+'</div><div>'+esc(x.body)+'</div></div></div>'}).join(""):'<div class="pad mu">В расписании за текущую неделю домашние задания не найдены.</div>';
-  out+='</div><div class="box"><h2>Расписание BilimClass</h2>';
-  out+=(Array.isArray(d.schedule)?d.schedule:[]).map(function(day){return '<div class="cat">'+esc(day.dateFormat||day.date_label||"")+'</div>'+((day.subjects||[]).map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.label||"Урок")+'</b><div class="t">'+esc(x.timeslot||"")+'</div>'+(x.homeworkBody?'<div>ДЗ: '+esc(x.homeworkBody)+'</div>':"")+'</div></div>'}).join("")||'<div class="pad mu">Нет уроков</div>')}).join("");
-  out+='</div>';
- }
- m.innerHTML=out;
+ var key="fc_bilim_manual_"+u.login;
+ var d=ld(key,{marks:[],homework:[],schedule:[]})||{marks:[],homework:[],schedule:[]};
+ function lines(arr,fn){return (Array.isArray(arr)?arr:[]).map(fn).join("\\n")}
+ var markText=lines(d.marks,function(x){return [x.subject||"",x.regular_mark??"",x.sor_mark??"",x.soch_mark??""].join(";")});
+ var hwText=lines(d.homework,function(x){return [x.date||"",x.subject||"",x.body||""].join(";")});
+ var schText=lines(d.schedule,function(x){return [x.date||"",x.time||"",x.subject||"",x.room||""].join(";")});
+ m.innerHTML='<button class="btn" id="bbk" style="margin-bottom:10px">← Ещё</button>'+
+ '<div class="box"><h2>BilimClass · резервный импорт</h2><div class="pad">'+
+ '<p class="mu">Автоматический вход BilimClass пока отключён: сторонний способ авторизации отклоняется. Открой официальный BilimClass отдельно, затем перенеси нужные данные сюда. Пароль от BilimClass вводить в Funkiton Class больше не нужно.</p>'+
+ '<a class="btn p" style="display:block;text-align:center;text-decoration:none" href="https://www.bilimclass.kz/" target="_blank" rel="noopener">Открыть официальный BilimClass ↗</a>'+
+ '<p class="mu" style="margin-top:12px">Заполняй строки по одной. Разделитель — точка с запятой (;). Данные сохраняются только на этом устройстве.</p>'+
+ '<label>Оценки: Предмет;ФО;СОР;СОЧ</label><textarea class="ta" id="bm" rows="4" placeholder="Математика;8;17;25&#10;Физика;9;18;27">'+esc(markText)+'</textarea>'+
+ '<label>Домашние задания: Дата;Предмет;Задание</label><textarea class="ta" id="bh" rows="4" placeholder="16.12.2026;Физика;Выучить параграф 12">'+esc(hwText)+'</textarea>'+
+ '<label>Расписание: Дата;Время;Предмет;Кабинет</label><textarea class="ta" id="bs" rows="4" placeholder="17.12.2026;08:00–08:45;Алгебра;24">'+esc(schText)+'</textarea>'+
+ '<div class="err" id="bmsg"></div><button class="btn p" id="bsave">Сохранить данные</button>'+
+ '<div class="row" style="margin-top:8px"><button class="btn" id="bexport">Экспорт копии</button><button class="btn" id="bimport">Импорт копии</button></div><input id="bfile" type="file" accept=".json,application/json" hidden>'+
+ '<button class="btn" id="bclear" style="width:100%;margin-top:8px;color:var(--rd)">Очистить импортированные данные</button></div></div>'+
+ '<div id="bresults"></div>';
  $("#bbk").onclick=function(){go("more")};
- $("#bcgo").onclick=function(){
-  var login=$("#bclogin").value.trim(),pass=$("#bcpass").value,consent=$("#bcconsent").checked,err=$("#bcerr"),btn=$("#bcgo");
-  if(!login||!pass){err.textContent="Введи логин и пароль.";return}
-  if(!consent){err.textContent="Сначала подтверди согласие и разрешение взрослого.";return}
-  btn.disabled=true;btn.textContent="Подключаем…";err.textContent="";
-  var deviceId="";
-  try{
-   var deviceKey="fc_bilim_device_"+login.toLowerCase();
-   deviceId=localStorage.getItem(deviceKey)||"";
-   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceId)){
-    deviceId=crypto.randomUUID();localStorage.setItem(deviceKey,deviceId);
-   }
-  }catch(_){}
-  fetch("/api/bilimclass",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({login:login,password:pass,deviceId:deviceId})})
-   .then(function(r){return r.json().then(function(x){if(!r.ok){var e=new Error(x.error||"Не удалось подключиться");e.status=r.status;throw e}return x})})
-   .then(function(x){bilimData=x;$("#bcpass").value="";vBilim(u,m)})
-   .catch(function(e){$("#bcpass").value="";err.textContent=e.message||"Ошибка подключения"})
-   .then(function(){var b=$("#bcgo");if(b){b.disabled=false;b.textContent="Подключить и загрузить данные"}})
- };
+ function parse(id,n){var raw=$(id).value.trim();if(!raw)return [];return raw.split(/\\r?\\n/).map(function(line){var p=line.split(";").map(function(x){return x.trim()});if(p.length<n||!p[0])throw new Error("Проверь строку: "+line);return p})}
+ function readText(){return {marks:parse("#bm",4).map(function(p){return {subject:p[0],regular_mark:p[1]||null,sor_mark:p[2]||null,soch_mark:p[3]||null}}),homework:parse("#bh",3).map(function(p){return {date:p[0],subject:p[1],body:p.slice(2).join(";")}}),schedule:parse("#bs",4).map(function(p){return {date:p[0],time:p[1],subject:p[2],room:p.slice(3).join(";")}})}}
+ function render(){var r=$("#bresults"),html="";
+ html+='<div class="box"><h2>Оценки ('+d.marks.length+')</h2>'+(d.marks.length?d.marks.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject)+'</b></div><div class="r">'+(x.regular_mark!=null?'ФО: '+esc(String(x.regular_mark))+' ':"")+(x.sor_mark!=null?'СОР: '+esc(String(x.sor_mark))+' ':"")+(x.soch_mark!=null?'СОЧ: '+esc(String(x.soch_mark)):"")+'</div></div>'}).join(""):'<div class="pad mu">Пока нет импортированных оценок.</div>')+'</div>';
+ html+='<div class="box"><h2>Домашние задания ('+d.homework.length+')</h2>'+(d.homework.length?d.homework.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject)+'</b><div class="t">'+esc(x.date)+'</div>'+esc(x.body)+'</div></div>'}).join(""):'<div class="pad mu">Пока нет импортированных заданий.</div>')+'</div>';
+ html+='<div class="box"><h2>Расписание ('+d.schedule.length+')</h2>'+(d.schedule.length?d.schedule.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject)+'</b><div class="t">'+esc(x.date)+' · '+esc(x.time)+'</div></div><div class="r">'+esc(x.room)+'</div></div>'}).join(""):'<div class="pad mu">Пока нет импортированного расписания.</div>')+'</div>';
+ r.innerHTML=html}
+ $("#bsave").onclick=function(){try{d=readText();sv(key,d);$("#bmsg").textContent="Сохранено на этом устройстве.";render()}catch(e){$("#bmsg").textContent=e.message}};
+ $("#bexport").onclick=function(){var blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="funkiton-bilimclass-backup.json";a.click();URL.revokeObjectURL(url)};
+ $("#bimport").onclick=function(){$("#bfile").click()};
+ $("#bfile").onchange=function(){var file=this.files&&this.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(){try{var x=JSON.parse(reader.result);if(!x||!Array.isArray(x.marks)||!Array.isArray(x.homework)||!Array.isArray(x.schedule))throw new Error();d=x;sv(key,d);go("bilim")}catch(_){$("#bmsg").textContent="Файл не подходит. Нужна копия Funkiton Class."}};reader.readAsText(file)};
+ $("#bclear").onclick=function(){if(confirm("Удалить импортированные данные BilimClass с этого устройства?")){d={marks:[],homework:[],schedule:[]};sv(key,d);$("#bm").value="";$("#bh").value="";$("#bs").value="";render();$("#bmsg").textContent="Данные очищены."}};
+ render();
 }
 function vSet(u,m){var w=wts(u),th=ld("fc_theme","auto");
  m.innerHTML='<button class="btn" id="bk" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Вес в итоговой оценке, %</h2><div class="pad"><div class="row"><div><label style="margin-top:0">ФО</label><input id="w0" type="number" inputmode="numeric" min="0" max="100" value="'+w[0]+'" /></div><div><label style="margin-top:0">СОР</label><input id="w1" type="number" inputmode="numeric" min="0" max="100" value="'+w[1]+'" /></div><div><label style="margin-top:0">СОЧ</label><input id="w2" type="number" inputmode="numeric" min="0" max="100" value="'+w[2]+'" /></div></div><div class="mu" style="margin-top:8px">Если заполнены не все поля, считается по тем, что есть.</div><div class="err" id="we"></div><button class="btn p" id="ws">Сохранить</button></div></div>'+
