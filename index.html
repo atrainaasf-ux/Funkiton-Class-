@@ -545,7 +545,7 @@ function vGifts(u,m){
  }
  function draw(tab,msg){
   inv=ld(invKey,[]);coins=ld(coinKey,0);stars=ld(starKey,0);market=ld("fc_gift_market",[]);
-  var mine=inv.filter(function(x){return x.owner===u.login});
+  var migrated=false;inv.forEach(function(x){if(x&&!x.owner){x.owner=u.login;migrated=true}if(x&&!x.uid){x.uid="fg"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);migrated=true}});if(migrated)sv(invKey,inv);var mine=inv.filter(function(x){return x&&String(x.owner||"").toLowerCase()===String(u.login||"").toLowerCase()&&x.uid});
   var html='<button class="btn" id="gbk" style="margin-bottom:10px">← Ещё</button>'+
    '<div class="fg-hero"><div><div class="mu" style="color:#e1dcff">FUNKITON DIGITAL COLLECTIBLES</div><h2>Funkiton Gifts</h2><div class="fg-balance">★ '+stars+' звёзд</div><div class="mu" style="color:#e1dcff;margin-top:5px">◆ '+coins+' FC · маркет</div></div><div class="fg-logo">✦</div></div>'+
    '<div class="tabs fg-tabs"><button class="btn '+(tab==="shop"?"on":"")+'" data-tab="shop">Подарки</button><button class="btn '+(tab==="collection"?"on":"")+'" data-tab="collection">Коллекция · '+mine.length+'</button><button class="btn '+(tab==="market"?"on":"")+'" data-tab="market">Маркет</button></div>'+
