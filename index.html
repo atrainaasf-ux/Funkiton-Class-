@@ -501,7 +501,7 @@ function vBilim(u,m){
    fetch("/api/bilimclass",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({login:login,password:pass})})
     .then(function(r){return r.json().then(function(x){if(!r.ok){var e=new Error(x.error||"Не удалось подключиться");e.diagnostic=x.diagnostic;throw e}return x})})
     .then(function(x){bilimData=x;$("#bcpass").value="";vBilim(u,m)})
-    .catch(function(e){$("#bcpass").value="";var z=e.diagnostic||{};var extra=z.stage?" Код: "+z.stage+(z.upstreamStatus?" · HTTP "+z.upstreamStatus:""):"";if(z.hasAccessToken!==undefined)extra+=" · token:"+z.hasAccessToken+" school:"+z.hasSchoolId+" group:"+z.hasGroupId;err.textContent=(e.message||"Ошибка подключения")+extra})
+    .catch(function(e){$("#bcpass").value="";var z=e.diagnostic||{};var extra=z.stage?" Код: "+z.stage+(z.upstreamStatus?" · HTTP "+z.upstreamStatus:""):"";if(z.upstreamMessage)extra+=" · Ответ сервера: "+z.upstreamMessage;if(z.hasAccessToken!==undefined)extra+=" · token:"+z.hasAccessToken+" school:"+z.hasSchoolId+" group:"+z.hasGroupId;err.textContent=(e.message||"Ошибка подключения")+extra})
     .then(function(){var b=$("#bcgo");if(b){b.disabled=false;b.textContent="Подключить и загрузить данные"}})
   };
  }else{
