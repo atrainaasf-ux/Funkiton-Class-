@@ -471,7 +471,7 @@ function vMore(u,m){var I=[["bilim","BilimClass","Подключить оцен�
 function vBilim(u,m){
  var key="fc_bilim_manual_"+u.login;
  var d=ld(key,{marks:[],homework:[],schedule:[]})||{marks:[],homework:[],schedule:[]};
- function lines(arr,fn){return (Array.isArray(arr)?arr:[]).map(fn).join("\\n")}
+ function lines(arr,fn){return (Array.isArray(arr)?arr:[]).map(fn).join("\n")}
  var markText=lines(d.marks,function(x){return [x.subject||"",x.regular_mark??"",x.sor_mark??"",x.soch_mark??""].join(";")});
  var hwText=lines(d.homework,function(x){return [x.date||"",x.subject||"",x.body||""].join(";")});
  var schText=lines(d.schedule,function(x){return [x.date||"",x.time||"",x.subject||"",x.room||""].join(";")});
@@ -488,7 +488,7 @@ function vBilim(u,m){
  '<button class="btn" id="bclear" style="width:100%;margin-top:8px;color:var(--rd)">Очистить импортированные данные</button></div></div>'+
  '<div id="bresults"></div>';
  $("#bbk").onclick=function(){go("more")};
- function parse(id,n){var raw=$(id).value.trim();if(!raw)return [];return raw.split(/\\r?\\n/).map(function(line){var p=line.split(";").map(function(x){return x.trim()});if(p.length<n||!p[0])throw new Error("Проверь строку: "+line);return p})}
+ function parse(id,n){var raw=$(id).value.trim();if(!raw)return [];return raw.split(/\r?\n/).map(function(line){var p=line.split(";").map(function(x){return x.trim()});if(p.length<n||!p[0])throw new Error("Проверь строку: "+line);return p})}
  function readText(){return {marks:parse("#bm",4).map(function(p){return {subject:p[0],regular_mark:p[1]||null,sor_mark:p[2]||null,soch_mark:p[3]||null}}),homework:parse("#bh",3).map(function(p){return {date:p[0],subject:p[1],body:p.slice(2).join(";")}}),schedule:parse("#bs",4).map(function(p){return {date:p[0],time:p[1],subject:p[2],room:p.slice(3).join(";")}})}}
  function render(){var r=$("#bresults"),html="";
  html+='<div class="box"><h2>Оценки ('+d.marks.length+')</h2>'+(d.marks.length?d.marks.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.subject)+'</b></div><div class="r">'+(x.regular_mark!=null?'ФО: '+esc(String(x.regular_mark))+' ':"")+(x.sor_mark!=null?'СОР: '+esc(String(x.sor_mark))+' ':"")+(x.soch_mark!=null?'СОЧ: '+esc(String(x.soch_mark)):"")+'</div></div>'}).join(""):'<div class="pad mu">Пока нет импортированных оценок.</div>')+'</div>';
