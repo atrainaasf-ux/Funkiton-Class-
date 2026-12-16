@@ -477,9 +477,21 @@ function vTch(u,m){
 /* список аккаунтов разработчика */
 function vAccounts(u,m){
  if(!isDeveloper()){go("more");return}
- var logins=Object.keys(users).sort(function(a,b){return a.localeCompare(b)});
- m.innerHTML='<button class="btn" id="accback" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Аккаунты · '+logins.length+'</h2>'+(logins.length?logins.map(function(login){return '<div class="ls"><span>'+esc(login)+'</span></div>'}).join(""):'<div class="pad mu">Аккаунтов пока нет.</div>')+'</div><div class="mu">Показываются только логины. Пароли и их хеши здесь не выводятся.</div><div class="mu" style="margin-top:6px">Сейчас отображаются аккаунты, сохранённые на этом устройстве. Общего серверного списка пока нет.</div>';
+ m.innerHTML='<button class="btn" id="accback" style="margin-bottom:10px">← Ещё</button><div class="box"><h2>Общие аккаунты</h2><div class="pad mu" id="accstatus">Синхронизирую аккаунты с этого устройства…</div><div id="acclist"></div></div><div class="mu">Пароли и их хеши не отображаются. Синхронизация переносит только логин, имя и класс.</div>';
  $("#accback").onclick=function(){go("more")};
+ var local=Object.keys(users).map(function(login){var x=users[login]||{};return {login:login,name:x.name||login,grade:x.grade,letter:x.letter}});
+ fetch("/api/auth",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sync-local-accounts",accounts:local})})
+ .then(function(r){return r.json().then(function(x){if(!r.ok)throw Error(x.error||"Ошибка синхронизации");return x})})
+ .then(function(sync){
+   $("#accstatus").textContent="С этого устройства синхронизировано: "+sync.synced+". Загружаю общий список…";
+   return fetch("/api/auth",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"list-accounts"})}).then(function(r){return r.json().then(function(x){if(!r.ok)throw Error(x.error||"Ошибка");return x})});
+ })
+ .then(function(data){
+   var rows=data.accounts||[];
+   $("#accstatus").textContent="Всего аккаунтов на сервере: "+rows.length;
+   $("#acclist").innerHTML=rows.map(function(x){return '<div class="ls"><div style="flex:1"><b>'+esc(x.login)+'</b><div class="t">'+esc(x.display_name)+' · '+esc(x.class_code||"Класс не указан")+' · '+esc(x.role)+'</div></div></div>'}).join("")||'<div class="pad mu">Аккаунтов пока нет.</div>';
+ })
+ .catch(function(e){$("#accstatus").textContent=e.message+" Если ты ещё не входил в серверную панель администратора, открой «Панель учителя» и войди в аккаунт администратора."});
 }
 /* рейтинг */
 function vMore(u,m){var I=[["bilim","BilimClass","Подключить оценки и домашние задания"],["calc","Умный калькулятор","Инженерный режим: sin, cos, tan, корни, степени, логарифмы"],["gr","Итоговая оценка","ФО, СОР, СОЧ и сколько нужно на СОЧ"],["train","Тренировка к СОЧ","Тест от ИИ по предмету"],["notes","Заметки","Конспекты по предметам"],["chat","Чат класса","Сообщения и объявления"],["games","Игры","Funkiton Beach, быстрый счёт, рейтинг"],["tch","Панель учителя","Задания и объявления для класса"],["set","Настройки","Вес оценок, тема, резервная копия"],["gifts","Funkiton Gifts","Коллекционные подарки, коллекция и внутренняя площадка"],["me","Аккаунт","Имя, класс, фото, новый пароль"],["accounts","Аккаунты","Список логинов пользователей"]].filter(function(x){return isDeveloper()||(x[0]!=="bilim"&&x[0]!=="gifts"&&x[0]!=="accounts")});
