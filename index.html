@@ -275,17 +275,18 @@ function vSea(u,m){
     }
     cells.forEach(function(i){var el=grid.querySelector('[data-cell="'+i+'"]');if(el)el.classList.add("sea-preview")});
    }
+   function cellAt(e){var node=document.elementFromPoint(e.clientX,e.clientY);return node&&node.closest?node.closest("[data-cell]"):null}
    grid.onpointerdown=function(e){
-    var cell=e.target.closest("[data-cell]");if(!cell)return;
+    var cell=cellAt(e);if(!cell)return;
     down=+cell.dataset.cell;
     try{grid.setPointerCapture(e.pointerId)}catch(_){}
     preview(down,down);
     e.preventDefault();
    };
-   grid.onpointermove=function(e){if(down===null)return;var cell=e.target.closest("[data-cell]");if(cell)preview(down,+cell.dataset.cell);e.preventDefault()};
+   grid.onpointermove=function(e){if(down===null)return;var cell=cellAt(e);if(cell)preview(down,+cell.dataset.cell);e.preventDefault()};
    grid.onpointerup=function(e){
     if(down===null)return;
-    var cell=e.target.closest("[data-cell]"),end=cell?+cell.dataset.cell:down,start=down;down=null;clearPreview();
+    var cell=cellAt(e),end=cell?+cell.dataset.cell:down,start=down;down=null;clearPreview();
     if(!place(start,end)){message="Не получилось поставить корабль. Проведи ровно на "+sizes[idx]+" клет"+(sizes[idx]===1?"ку":sizes[idx]<5?"ки":"ок")+".";draw();return}
     if(idx===sizes.length){
      if(player===0){player=1;idx=0;overlay("Передай телефон","Игрок 1 закончил расстановку. Поле скрыто. Игрок 2, расставь свой флот.","Я готов",function(){message="Игрок 2: расставь флот.";draw()});return}
