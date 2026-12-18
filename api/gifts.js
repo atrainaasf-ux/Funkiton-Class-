@@ -41,7 +41,7 @@ module.exports=async function handler(req,res){
    const items=Array.isArray(body.items)?body.items.slice(0,300):[];let added=0;
    for(const item of items){
     const uid=String(item.uid||'').slice(0,80),type=String(item.type||'').slice(0,24),serial=Number(item.serial);
-    if(!/^fg[a-z0-9]+$/i.test(uid)||!['rose','star','teddy','diamond','crown','planet'].includes(type)||!Number.isSafeInteger(serial)||serial<1)continue;
+    if(!/^fg[a-z0-9]+$/i.test(uid)||!['rose','star','teddy','diamond','crown','planet','plushgreen','plushpurple'].includes(type)||!Number.isSafeInteger(serial)||serial<1)continue;
     const r=await pool.query("INSERT INTO fc_gifts(uid,owner_id,gift_type,serial) VALUES($1,$2,$3,$4) ON CONFLICT(uid) DO NOTHING",[uid,user.id,type,serial]);added+=r.rowCount;
    }
    const r=await pool.query("SELECT uid, gift_type AS type, serial, gift_from AS \"giftFrom\", gift_note AS \"giftNote\", EXTRACT(EPOCH FROM created_at)*1000 AS created FROM fc_gifts WHERE owner_id=$1 ORDER BY created_at DESC",[user.id]);
