@@ -1,6 +1,7 @@
 // Funkiton AI — Vercel Serverless Function
 // Provider: AI Horde — free volunteer-hosted inference; rate-limited server-side.
 const crypto = require('node:crypto');
+const { getCurrentAccount } = require('./_session');
 
 const MAX_OUTPUT_TOKENS = 700;
 const PER_MINUTE_PER_LOGIN = 4;
@@ -141,6 +142,19 @@ module.exports = async function handler(req, res) {
   if (Buffer.byteLength(JSON.stringify(body), 'utf8') > 60000) {
     return json(res, 413, { error: 'Запрос слишком большой.' });
   }
+  const adminMode = body.adminMode === true;
+  if (adminMode) {
+    if (body.action !== 'chat-start') return json(res, 400, { error: 'Режим администратора доступен только в чате.' });
+    if (!process.env.DATABASE_URL || !process.env.SESSION_SECRET) return json(res, 503, { error: 'Серверная авторизация администратора не настроена.' });
+    try {
+      const account = await getCurrentAccount(req);
+      if (!account || account.role !== 'admin' || account.login !== 'funkiton_original') return json(res, 403, { error: 'Режим ИИ администратора доступен только владельцу Funkiton Class.' });
+    } catch (error) {
+      console.error('Admin AI authentication failed:', error.message);
+      return json(res, 503, { error: 'Не удалось проверить права администратора. Попробуй позже.' });
+    }
+  }
+
   const login = typeof body.login === 'string'
     ? body.login.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40)
     : '';
@@ -235,7 +249,14 @@ module.exports = async function handler(req, res) {
     return json(res, 503, { error: 'Защита ИИ временно недоступна. Попробуй позже.' });
   }
 
-  const system = [
+  const system = adminMode ? [
+    'Ты — Funkiton Admin AI, технический и творческий помощник владельца Funkiton Class.',
+    'Помогай с программированием, архитектурой, JavaScript, HTML/CSS, Node.js, Vercel, GitHub, игровыми проектами, анализом ошибок, тестированием, документацией и планированием продукта.',
+    'Не отказывай без причины в обычных технических, образовательных, творческих или спорных обсуждениях. Давай прямые, подробные и практичные ответы; отмечай риски и неопределённость.',
+    'Не выдумывай результаты тестов, коммиты, публикации, доступы или выполненные действия. Не проси пароли, токены, ключи и другие секреты; используй безопасные заглушки.',
+    'Не помогай причинять вред, обходить защиту чужих систем, красть данные, создавать вредоносное ПО или выполнять опасные действия. Если запрос рискованный, предложи безопасный вариант.',
+    'Отвечай на языке вопроса. Контекст приложения: ' + context
+  ].join('\\n') : [
     'Ты — Funkiton AI, учебный помощник школьного приложения Funkiton Class.',
     'Помогай со школьными предметами и общими знаниями. Объясняй понятно, по возрасту ученика, спокойно и уважительно.',
     'Для школьных задач показывай формулу, подстановку, вычисления и ответ; если просят только ответ — отвечай кратко.',
